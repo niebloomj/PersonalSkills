@@ -170,6 +170,29 @@ def path_key(path: str) -> str:
     return unicodedata.normalize("NFKC", path).casefold()
 
 
+ICON_LINE_RE = re.compile(
+    r"(?m)^[ \t]*(icon_[A-Za-z0-9_]+):[ \t]*[\"']?(?P<path>[^\"'\n]*[^\"'\s])[\"']?[ \t]*(?:\n|$)"
+)
+
+
+def icon_target(path: str) -> str:
+    """Resolve an openai.yaml icon path (relative to the skill root)."""
+    return PurePosixPath(path.strip()).as_posix().removeprefix("./")
+
+
+def drop_missing_icons(files: dict[str, bytes]) -> None:
+    """Remove openai.yaml icon entries whose files were excluded or never existed."""
+    metadata = files.get("agents/openai.yaml")
+    if metadata is None:
+        return
+    text = metadata.decode("utf-8")
+    cleaned = ICON_LINE_RE.sub(
+        lambda match: match[0] if icon_target(match["path"]) in files else "", text
+    )
+    if cleaned != text:
+        files["agents/openai.yaml"] = cleaned.encode("utf-8")
+
+
 def validate_skill(name: str, files: dict[str, bytes]) -> None:
     seen: dict[str, str] = {}
     for path in sorted(files):
@@ -202,6 +225,12 @@ def validate_skill(name: str, files: dict[str, bytes]) -> None:
         if b"\0" in data:
             raise ValueError(f"{name}/{path}: binary content is not permitted")
         data.decode("utf-8")
+    if (metadata := files.get("agents/openai.yaml")) is not None:
+        for match in ICON_LINE_RE.finditer(metadata.decode("utf-8")):
+            if icon_target(match["path"]) not in files:
+                raise ValueError(
+                    f"{name}/agents/openai.yaml: {match[1]} references missing file {match['path']}"
+                )
 
 
 def codex_manual_policy(content: bytes) -> bytes:
@@ -229,8 +258,9 @@ def codex_manual_policy(content: bytes) -> bytes:
 
 def render_skill(name: str, entry: dict[str, Any], files: dict[str, bytes]) -> dict[str, bytes]:
     upstream_name = entry.get("upstreamName", name)
-    validate_skill(upstream_name, files)
     rendered = dict(files)
+    drop_missing_icons(rendered)
+    validate_skill(upstream_name, rendered)
     if name != upstream_name or entry.get("manual"):
         text = rendered["SKILL.md"].decode("utf-8")
         boundary = text.index("\n---\n", 4)
@@ -739,6 +769,7 @@ def fetch_skill(
         if total > MAX_SKILL_BYTES:
             raise ValueError(f"{name}: skill exceeds {MAX_SKILL_BYTES} bytes")
         files[relative] = data
+    drop_missing_icons(files)
     validate_skill(name, files)
     return files
 
