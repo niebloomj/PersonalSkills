@@ -655,6 +655,24 @@ class CatalogTests(unittest.TestCase):
                 self.assertEqual((outside / "original").read_text(), "User work.")
                 self.assertEqual({path.name for path in outside.iterdir()}, {"original"})
 
+    def test_openai_yaml_icons_must_reference_existing_files(self):
+        skill = b"---\nname: demo\ndescription: Demo.\n---\n"
+        yaml = b'interface:\n  icon_small: "./assets/a.svg"\n  icon_large: "./assets/b.png"\n'
+        files = {"SKILL.md": skill, "agents/openai.yaml": yaml, "assets/a.svg": b"<svg/>"}
+        with self.assertRaisesRegex(ValueError, "icon_large references missing file"):
+            validate_skill("demo", files)
+
+    def test_render_drops_icons_for_excluded_files(self):
+        skill = b"---\nname: demo\ndescription: Demo.\n---\n"
+        yaml = b'interface:\n  icon_small: "./assets/a.svg"\n  icon_large: "./assets/b.png"\n  default_prompt: "x"\n'
+        files = {"SKILL.md": skill, "agents/openai.yaml": yaml, "assets/a.svg": b"<svg/>"}
+        rendered = update_skills.render_skill("demo", {}, files)
+        self.assertEqual(
+            rendered["agents/openai.yaml"],
+            b'interface:\n  icon_small: "./assets/a.svg"\n  default_prompt: "x"\n',
+        )
+        validate_skill("demo", rendered)
+
 
 if __name__ == "__main__":
     unittest.main()
