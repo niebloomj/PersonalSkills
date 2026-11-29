@@ -152,7 +152,8 @@
     },
     "gh-address-comments": {
       "exclude": [
-        "assets/github.png"
+        "assets/github.png",
+        "agents/openai.yaml"
       ],
       "source": "openai/skills",
       "upstreamPath": "skills/.curated/gh-address-comments"
