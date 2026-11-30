@@ -144,6 +144,8 @@ class CheckoutTests(Isolated):
             self.checkout, "config", "url." + str(self.root / "origin.git") + ".insteadOf",
             "https://github.com/owner/catalog.git",
         )
+        # The fixture serves "github.com" from a local repository through insteadOf.
+        self.patch(auto_sync, "rewritten_remote", lambda repository, remote: False)
 
     def test_code_merged_by_a_trusted_person_fast_forwards(self):
         self.trust("owner")
@@ -193,6 +195,40 @@ class CheckoutTests(Isolated):
         self.assertEqual((code, self.head(self.checkout)), (0, before))
         self.assertIn("could not confirm who merged", output)
 
+    def test_lookalike_content_paths_count_as_code(self):
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="catalog.json.py")
+        code, output = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, before))
+        self.assertIn("origin/main changes catalog.json.py", output)
+
+    def test_a_remote_that_only_mentions_github_is_not_trusted(self):
+        self.trust("owner")
+        self.git(
+            self.checkout, "remote", "set-url", "origin",
+            "https://evil.example/github.com/owner/catalog.git",
+        )
+        self.git(
+            self.checkout, "config", "url." + str(self.root / "origin.git") + ".insteadOf",
+            "https://evil.example/github.com/owner/catalog.git",
+        )
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("owner", 41))
+        code, output = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, before))
+        self.assertIn("origin is not a GitHub repository", output)
+
+    def test_a_rewritten_github_remote_is_not_trusted(self):
+        self.trust("owner")
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("owner", 41))
+        self.patch(auto_sync, "rewritten_remote", lambda repository, remote: True)
+        code, output = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, before))
+        self.assertIn("git config rewrites origin", output)
+
     def test_without_trusted_mergers_github_is_never_asked(self):
         before = self.head(self.checkout)
         self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
@@ -241,6 +277,25 @@ class CheckoutTests(Isolated):
         self.patch(auto_sync, "note_progress", lambda home, reason, now: blocked.append(reason))
         self.run_job()
         self.assertEqual(blocked, ["the checkout is on feature, not main"])
+
+
+class GitHubRemoteTests(unittest.TestCase):
+    def test_owner_and_repository_are_parsed(self):
+        for remote in (
+            "https://github.com/owner/catalog.git",
+            "git@github.com:owner/catalog.git",
+            "ssh://git@github.com/owner/catalog",
+        ):
+            self.assertEqual(auto_sync.GITHUB_REMOTE.match(remote)["slug"], "owner/catalog")
+
+    def test_dot_segments_are_rejected(self):
+        for remote in (
+            "https://github.com/../catalog.git",
+            "https://github.com/owner/..",
+            "https://github.com/./catalog",
+            "https://github.com/owner/.git",
+        ):
+            self.assertIsNone(auto_sync.GITHUB_REMOTE.match(remote), remote)
 
 
 class BlockedNoticeTests(Isolated):
