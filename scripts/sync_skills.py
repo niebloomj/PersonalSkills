@@ -380,10 +380,19 @@ def synchronize(
     return {"actions": actions, "backup": backup, "ccSwitch": cc_result}
 
 
-def audit(repository: Path, home: Path, *, external_locks: list[Path] | None = None) -> list[str]:
+def audit(
+    repository: Path,
+    home: Path,
+    *,
+    external_locks: list[Path] | None = None,
+    retired: list[str] | None = None,
+    cc_switch: bool = False,
+) -> list[str]:
     repository, home = repository.resolve(), home.resolve()
     catalog = load_skills(repository)
-    config = configuration(home, external_locks)
+    config = configuration(home, external_locks, retired)
+    if cc_switch:
+        config["ccSwitchManaged"] = True
     roots = skill_roots(home, config)
     external = external_ids(config)
     problems = []
@@ -437,16 +446,23 @@ def audit(repository: Path, home: Path, *, external_locks: list[Path] | None = N
 
 
 def audit_report(
-    repository: Path, home: Path, *, external_locks: list[Path] | None = None
+    repository: Path,
+    home: Path,
+    *,
+    external_locks: list[Path] | None = None,
+    retired: list[str] | None = None,
+    cc_switch: bool = False,
 ) -> dict[str, list[str]]:
-    config = configuration(home.resolve(), external_locks)
+    config = configuration(home.resolve(), external_locks, retired)
     retained = set()
     for filename in config.get("retainedDanglingLinks", []):
         path = Path(filename).expanduser()
         if not path.is_absolute():
             raise ValueError(f"Retained dangling links must use absolute paths: {path}")
         retained.add(f"Unmanaged dangling skill link: {path}")
-    findings = audit(repository, home, external_locks=external_locks)
+    findings = audit(
+        repository, home, external_locks=external_locks, retired=retired, cc_switch=cc_switch
+    )
     return {
         "problems": [finding for finding in findings if finding not in retained],
         "warnings": [finding for finding in findings if finding in retained],
@@ -491,7 +507,13 @@ def main() -> int:
     arguments = parser.parse_args()
     try:
         if arguments.audit:
-            report = audit_report(ROOT, arguments.home, external_locks=arguments.external_lock)
+            report = audit_report(
+                ROOT,
+                arguments.home,
+                external_locks=arguments.external_lock,
+                retired=arguments.retire,
+                cc_switch=arguments.cc_switch,
+            )
             for problem in report["problems"]:
                 print(problem)
             for warning in report["warnings"]:

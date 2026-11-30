@@ -326,6 +326,21 @@ class SyncTests(unittest.TestCase):
             self.assertEqual(module.main(), 0)
         self.assertIn("0 problem(s), 1 retained-link warning(s)", output.getvalue())
 
+    def test_audit_command_honors_retire(self):
+        module = self.module()
+        module.synchronize(self.repo, self.home, apply=True)
+        experiment = self.home / ".agents/skills/local-experiment"
+        self.skill(experiment, "local-experiment", "User work.")
+        arguments = ["sync_skills.py", "--audit", "--home", str(self.home)]
+        arguments += ["--retire", "local-experiment"]
+        with (
+            patch.object(module, "ROOT", self.repo),
+            patch.object(sys, "argv", arguments),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            self.assertEqual(module.main(), 1)
+        self.assertIn(f"retire required: {experiment}", output.getvalue())
+
     def test_second_sync_is_a_no_op(self):
         self.module().synchronize(self.repo, self.home, apply=True)
         report = self.module().synchronize(self.repo, self.home, apply=True)
