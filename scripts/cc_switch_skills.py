@@ -121,7 +121,13 @@ def preview_database(database: Path) -> Iterator[Path]:
             raise ValueError("CC-Switch database snapshot changed during preview")
 
 
-def migrate(repository: Path, home: Path, *, apply: bool = False) -> dict[str, Any]:
+def migrate(
+    repository: Path,
+    home: Path,
+    *,
+    apply: bool = False,
+    config: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     repository, home = repository.resolve(), home.resolve()
     database = home / ".cc-switch/cc-switch.db"
     settings_path = home / ".cc-switch/settings.json"
@@ -148,7 +154,8 @@ def migrate(repository: Path, home: Path, *, apply: bool = False) -> dict[str, A
             raise ValueError(f"Invalid CC-Switch catalog source: {source}")
         owner, name = source.split("/")
         superseded.add((owner, name))
-    config = read_json(home / STATE / "config.json", {})
+    if config is None:
+        config = read_json(home / STATE / "config.json", {})
     external = external_ids(config)
     retired = (set(catalog.get("retired", {})) - external) | set(config.get("retired", []))
     original_settings = settings_path.read_bytes() if settings_path.exists() else None

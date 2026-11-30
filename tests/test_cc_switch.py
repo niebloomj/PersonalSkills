@@ -160,6 +160,21 @@ class CcSwitchTests(unittest.TestCase):
         self.assertEqual(rows["company"], company)
         self.assertEqual(rows["original-review"]["directory"], "sentry-code-review")
 
+    def test_a_lock_given_only_on_the_command_line_protects_its_rows_in_previews(self):
+        self.catalog["skills"]["sentry-code-review"]["previousNames"].append("company-owned")
+        self.catalog["retired"]["company-owned"] = "Renamed"
+        (self.repo / "catalog.json").write_text(json.dumps(self.catalog))
+        lock = self.home / "registry.json"
+        lock.write_text(json.dumps({"skills": {"company-owned": {}}}))
+        config = self.home / ".local/state/personal-skills/config.json"
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps({"ccSwitchManaged": True}))
+        sync_skills = importlib.import_module("sync_skills")
+        report = sync_skills.synchronize(self.repo, self.home, external_locks=[lock])
+        self.assertEqual((report["ccSwitch"]["updated"], report["ccSwitch"]["retired"]), (1, 0))
+        problem = "CC-Switch skill metadata or storage settings require synchronization"
+        self.assertIn(problem, sync_skills.audit(self.repo, self.home, external_locks=[lock]))
+
     def test_audit_reports_cc_switch_drift_until_migrated(self):
         sync_skills = importlib.import_module("sync_skills")
         config = self.home / ".local/state/personal-skills/config.json"
