@@ -187,10 +187,10 @@ contain private configuration and must never be committed or shared.
   fourteen replacements are present; native runtime plugins are untouched. If the
   Codex config cannot be edited safely, sync leaves it unchanged, reports it as
   skipped, and audit fails until it is resolved.
-- `codebase-memory` is a local copy of the skill that `codebase-memory-mcp install`
-  writes. Upstream compiles it into the binary, so there is no file to pin. The
-  installer skips an existing skill unless run with `--force`; if an MCP update does
-  rewrite it, auto-sync stops on the dirty checkout, and you commit the new text here.
+- `codebase-memory` is retired. The `codebase-memory-mcp` server's tool descriptions,
+  installer hooks and `AGENTS.md` block already carry its guidance, and upstream
+  compiles the skill into the binary, so there is no file to pin. If the MCP
+  installer writes the skill again, sync retires it.
 - `grill-me` is retired in favor of `grilling`.
 - Trail of Bits retired `ask-questions-if-underspecified`; its obsolete copy is
   removed rather than frozen into this collection.

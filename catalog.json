@@ -5,6 +5,7 @@
     "claude-md-improver": "Use agents-md for the retained cross-agent instruction-file workflow.",
     "cloudflare": "Previously removed from the curated catalog.",
     "code-review": "Use sentry-code-review or standards-spec-review.",
+    "codebase-memory": "Redundant with codebase-memory-mcp: its tool descriptions, installer hooks and AGENTS.md block already carry the guidance, and upstream has no SKILL.md to pin.",
     "codex-cli-runtime": "Runtime-owned helper supplied by the Codex plugin, not a standalone skill.",
     "codex-result-handling": "Runtime-owned helper supplied by the Codex plugin, not a standalone skill.",
     "diagnosing-bugs": "Overlaps the retained systematic-debugging workflow.",
@@ -97,9 +98,6 @@
     "codebase-design": {
       "source": "mattpocock/skills",
       "upstreamPath": "skills/engineering/codebase-design"
-    },
-    "codebase-memory": {
-      "local": true
     },
     "cold-email": {
       "source": "coreyhaines31/marketingskills",
