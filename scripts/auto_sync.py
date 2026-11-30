@@ -144,10 +144,10 @@ def trusted_mergers(home: Path) -> set[str]:
     return set(value)
 
 
-def untrusted_code(repository: Path, trusted: set[str]) -> str | None:
+def untrusted_code(repository: Path, trusted: set[str], target: str) -> str | None:
     """Explain why incoming code needs a manual pull, or None when trusted people merged it.
 
-    Every first-parent commit on origin/main that changes code must be the merge of a
+    Every first-parent commit up to `target` that changes code must be the merge of a
     pull request into main by a trusted GitHub user. Any doubt keeps the manual pull.
     """
     try:
@@ -158,9 +158,19 @@ def untrusted_code(repository: Path, trusted: set[str]) -> str | None:
         return "origin is not a GitHub repository"
     if rewritten_remote(repository, remote):
         return "git config rewrites origin to another URL"
-    commits = git(repository, "rev-list", "--first-parent", "--reverse", "HEAD..origin/main")
-    for sha in commits.splitlines():
-        changed = git(repository, "diff", "--name-only", f"{sha}^1", sha).splitlines()
+    commits = git(repository, "rev-list", "--first-parent", "--reverse", f"HEAD..{target}")
+    commits = commits.splitlines()
+    if commits:
+        try:
+            parent = git(repository, "rev-parse", "--verify", f"{commits[0]}^1")
+        except GitError:
+            parent = ""
+        if parent != git(repository, "rev-parse", "HEAD"):
+            return "origin/main's first-parent history does not continue from HEAD"
+    for sha in commits:
+        changed = git(
+            repository, "diff", "--name-only", "--no-renames", f"{sha}^1", sha
+        ).splitlines()
         if all(is_content(path) for path in changed):
             continue
         try:
@@ -188,14 +198,31 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
         return False, reason
     before = git(repository, "rev-parse", "HEAD")
     try:
-        git(repository, "fetch", "--quiet", "origin", "main")
+        git(
+            repository,
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        )
     except GitError as error:
         log(f"Could not fetch origin/main, so syncing the current checkout: {error}")
         return True, "origin/main could not be fetched"
-    incoming = git(repository, "diff", "--name-only", "HEAD...origin/main").splitlines()
+    target = git(repository, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
+    incoming = git(
+        repository, "diff", "--name-only", "--no-renames", f"HEAD...{target}"
+    ).splitlines()
+    if incoming:
+        try:
+            git(repository, "merge-base", "--is-ancestor", "HEAD", target)
+        except GitError as error:
+            raise GitError(
+                "main cannot fast-forward to origin/main: the histories diverged"
+            ) from error
     if code := [path for path in incoming if not is_content(path)]:
         trusted = trusted_mergers(home)
-        problem = untrusted_code(repository, trusted) if trusted else "no trustedMergers"
+        problem = untrusted_code(repository, trusted, target) if trusted else "no trustedMergers"
         if problem is not None:
             more = f" and {len(code) - 1} other file(s)" if len(code) > 1 else ""
             reason = f"origin/main changes {code[0]}{more}; review it and pull by hand"
@@ -203,7 +230,7 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
             log(f"Skipped: {reason}{detail}.")
             return False, reason
     try:
-        git(repository, "merge", "--ff-only", "--quiet", "origin/main")
+        git(repository, "merge", "--ff-only", "--quiet", target)
     except GitError as error:
         raise GitError(f"main cannot fast-forward to origin/main: {error}") from error
     after = git(repository, "rev-parse", "HEAD")

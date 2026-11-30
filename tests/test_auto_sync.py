@@ -163,6 +163,72 @@ class CheckoutTests(Isolated):
         self.assertEqual(lookups, [("owner/catalog", merge)])
         self.assertIn("merged by owner in #41", output)
 
+    def test_only_the_checked_commit_is_pulled(self):
+        self.trust("owner")
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        checked = self.head(self.upstream)
+        read_trust = auto_sync.trusted_mergers
+
+        def another_fetch_lands(home):
+            self.commit(self.upstream, "print('unchecked')", filename="scripts/auto_sync.py")
+            self.git(self.checkout, "fetch", "--quiet", "origin", "main")
+            return read_trust(home)
+
+        self.patch(auto_sync, "trusted_mergers", another_fetch_lands)
+        self.patch(
+            auto_sync,
+            "pull_request_merger",
+            lambda slug, sha: ("owner", 41) if sha == checked else ("stranger", 7),
+        )
+        code, _ = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, checked))
+
+    def test_a_tag_named_origin_main_is_not_followed(self):
+        self.git(self.upstream, "switch", "--quiet", "-c", "unmerged")
+        self.commit(self.upstream, "unreviewed", push=False, filename="skills/docs/SKILL.md")
+        self.git(self.upstream, "push", "--quiet", "origin", "unmerged")
+        self.git(self.upstream, "tag", "origin/main", "unmerged")
+        self.git(self.upstream, "push", "--quiet", "origin", "refs/tags/origin/main")
+        self.git(self.upstream, "switch", "--quiet", "main")
+        self.commit(self.upstream, "reviewed", filename="skills/docs/SKILL.md")
+        self.git(self.checkout, "fetch", "--quiet")
+        code, _ = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, self.head(self.upstream)))
+
+    def test_a_tag_named_like_the_remote_ref_is_not_followed(self):
+        self.git(self.upstream, "switch", "--quiet", "-c", "unmerged")
+        self.commit(self.upstream, "unreviewed", push=False, filename="skills/docs/SKILL.md")
+        self.git(self.upstream, "push", "--quiet", "origin", "unmerged")
+        self.git(self.upstream, "tag", "refs/remotes/origin/main", "unmerged")
+        self.git(self.upstream, "push", "--quiet", "origin", "refs/tags/refs/remotes/origin/main")
+        self.git(self.upstream, "switch", "--quiet", "main")
+        self.commit(self.upstream, "reviewed", filename="skills/docs/SKILL.md")
+        self.git(
+            self.checkout,
+            "config",
+            "remote.origin.fetch",
+            "+refs/heads/unmerged:refs/remotes/origin/unmerged",
+        )
+        self.git(self.checkout, "update-ref", "-d", "refs/remotes/origin/main")
+        self.git(self.checkout, "fetch", "--quiet", "origin", "+refs/tags/*:refs/tags/*")
+        code, _ = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, self.head(self.upstream)))
+
+    def test_a_merge_whose_first_parent_skips_this_checkout_waits(self):
+        self.commit(self.upstream, "vulnerable = True", filename="scripts/auto_sync.py")
+        old = self.head(self.upstream)
+        self.commit(self.upstream, "vulnerable = False", filename="scripts/auto_sync.py")
+        self.git(self.checkout, "pull", "--quiet", "--ff-only")
+        pulled = self.head(self.checkout)
+        self.trust("owner")
+        tree = self.git(self.upstream, "rev-parse", f"{old}^{{tree}}")
+        crafted = self.git(self.upstream, "commit-tree", tree, "-p", old, "-p", pulled, "-m", "m")
+        self.git(self.upstream, "push", "--quiet", "origin", f"{crafted}:main")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("owner", 41))
+        code, output = self.run_job()
+        self.assertEqual((code, self.synced, self.head(self.checkout)), (0, [], pulled))
+        self.assertIn("first-parent history does not continue from HEAD", output)
+
     def test_code_merged_by_someone_else_still_waits(self):
         self.trust("owner")
         before = self.head(self.checkout)
@@ -194,6 +260,36 @@ class CheckoutTests(Isolated):
         code, output = self.run_job()
         self.assertEqual((code, self.head(self.checkout)), (0, before))
         self.assertIn("could not confirm who merged", output)
+
+    def test_moving_a_script_into_skills_counts_as_code(self):
+        self.commit(self.upstream, "print('guard')\n" * 20, filename="scripts/guard.py")
+        self.git(self.checkout, "pull", "--quiet", "--ff-only")
+        before = self.head(self.checkout)
+        (self.upstream / "skills/demo").mkdir(parents=True)
+        self.git(self.upstream, "mv", "scripts/guard.py", "skills/demo/guard.py")
+        self.git(self.upstream, "commit", "--quiet", "-m", "move")
+        self.git(self.upstream, "push", "--quiet", "origin", "HEAD:main")
+        code, output = self.run_job()
+        self.assertEqual((code, self.synced, self.head(self.checkout)), (0, [], before))
+        self.assertIn("origin/main changes scripts/guard.py", output)
+
+    def test_a_trusted_merge_is_checked_for_moved_scripts(self):
+        self.commit(self.upstream, "print('guard')\n" * 20, filename="scripts/guard.py")
+        self.git(self.checkout, "pull", "--quiet", "--ff-only")
+        self.trust("owner")
+        (self.upstream / "skills/demo").mkdir(parents=True)
+        self.git(self.upstream, "mv", "scripts/guard.py", "skills/demo/guard.py")
+        self.git(self.upstream, "commit", "--quiet", "-m", "move")
+        self.git(self.upstream, "push", "--quiet", "origin", "HEAD:main")
+        moved = self.head(self.upstream)
+        lookups = []
+        self.patch(
+            auto_sync,
+            "pull_request_merger",
+            lambda slug, sha: lookups.append(sha) or ("owner", 41),
+        )
+        code, _ = self.run_job()
+        self.assertEqual((code, lookups), (0, [moved]))
 
     def test_lookalike_content_paths_count_as_code(self):
         before = self.head(self.checkout)
@@ -253,6 +349,18 @@ class CheckoutTests(Isolated):
         self.commit(self.upstream, "second")
         self.commit(self.checkout, "local", push=False, filename="local.txt")
         before = self.head(self.checkout)
+        code, output = self.run_job()
+        self.assertEqual(self.head(self.checkout), before)
+        self.assertEqual((code, self.synced), (auto_sync.NOTIFIED, []))
+        self.assertEqual(len(self.notices), 1)
+        self.assertIn("cannot fast-forward", output)
+
+    def test_diverged_main_with_trusted_code_notifies_right_away(self):
+        self.trust("owner")
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.commit(self.checkout, "local", push=False, filename="local.txt")
+        before = self.head(self.checkout)
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("owner", 41))
         code, output = self.run_job()
         self.assertEqual(self.head(self.checkout), before)
         self.assertEqual((code, self.synced), (auto_sync.NOTIFIED, []))
