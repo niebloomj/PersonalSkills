@@ -719,6 +719,7 @@ def unpack_archive(stream: ArchiveStream, paths: tuple[str, ...]) -> dict[str, b
     total = 0
     with tarfile.open(fileobj=stream, mode="r|gz") as archive:
         for member in archive:
+            archive.members.clear()
             path = member.name.partition("/")[2]
             if not member.isreg() or not path.startswith(paths) or member.size > MAX_FILE_BYTES:
                 continue

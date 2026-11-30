@@ -646,6 +646,19 @@ class CatalogTests(unittest.TestCase):
             {"skills/docs/SKILL.md": b"Docs.\n", "LICENSE": b"MIT License.\n"},
         )
 
+    def test_streamed_archives_do_not_keep_every_file_header(self):
+        archive = self.archive_bytes({f"assets/file{index}.txt": b"x" for index in range(50)})
+        opened = []
+        open_archive = tarfile.open
+
+        def recording_open(*arguments, **options):
+            opened.append(open_archive(*arguments, **options))
+            return opened[-1]
+
+        with patch.object(update_skills.tarfile, "open", side_effect=recording_open):
+            self.download(self.served(archive))
+        self.assertEqual(opened[0].members, [])
+
     def test_an_archive_download_stops_at_its_size_cap(self):
         archive = self.archive_bytes({"assets/noise.bin": os.urandom(50_000)})
         with (
