@@ -1,11 +1,12 @@
 import hashlib
 import importlib
+import io
 import json
 import sqlite3
 import sys
 import tempfile
 import unittest
-from contextlib import closing
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -174,6 +175,18 @@ class CcSwitchTests(unittest.TestCase):
         self.assertEqual((report["ccSwitch"]["updated"], report["ccSwitch"]["retired"]), (1, 0))
         problem = "CC-Switch skill metadata or storage settings require synchronization"
         self.assertIn(problem, sync_skills.audit(self.repo, self.home, external_locks=[lock]))
+
+    def test_audit_command_checks_cc_switch_when_asked(self):
+        sync_skills = importlib.import_module("sync_skills")
+        arguments = ["sync_skills.py", "--audit", "--home", str(self.home), "--cc-switch"]
+        with (
+            patch.object(sync_skills, "ROOT", self.repo),
+            patch.object(sys, "argv", arguments),
+            redirect_stdout(io.StringIO()) as output,
+        ):
+            sync_skills.main()
+        problem = "CC-Switch skill metadata or storage settings require synchronization"
+        self.assertIn(problem, output.getvalue())
 
     def test_audit_reports_cc_switch_drift_until_migrated(self):
         sync_skills = importlib.import_module("sync_skills")
