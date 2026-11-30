@@ -639,6 +639,61 @@ class CatalogTests(unittest.TestCase):
                 archive_paths=(("LICENSE", ()),),
             )
 
+    def test_pin_checks_read_each_source_from_one_archive(self):
+        skill = b"---\nname: docs\ndescription: Write docs.\n---\n"
+        files = {"skills/docs/SKILL.md": skill, "LICENSE": b"MIT License.\n"}
+        tree, command = self.archive_fixture(files, files)
+        catalog = {
+            "skills": {"docs": {"source": "example/skills", "upstreamPath": "skills/docs"}},
+            "sources": {
+                "example/skills": {
+                    "ref": "a" * 40,
+                    "licensePath": "LICENSE",
+                    "licenseFile": "licenses/example-LICENSE",
+                }
+            },
+        }
+        root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (root / "skills/docs").mkdir(parents=True)
+        (root / "skills/docs/SKILL.md").write_bytes(skill)
+        (root / "licenses").mkdir()
+        (root / "licenses/example-LICENSE").write_bytes(b"MIT License.\n")
+        with (
+            patch.object(update_skills, "ROOT", root),
+            patch.dict(update_skills.ARCHIVES, clear=True),
+            patch.object(update_skills, "json_request", return_value=tree),
+            patch.object(update_skills, "archive_command", return_value=command) as download,
+            patch.object(update_skills, "read_source", side_effect=AssertionError("read alone")),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            update_skills.verify_pins(catalog)
+        download.assert_called_once_with("example/skills", "a" * 40)
+
+    def test_vendoring_reads_each_source_through_its_catalog_paths(self):
+        catalog = {
+            "skills": {"helper": {"source": "example/skills", "upstreamPath": "skills/helper"}},
+            "sources": {
+                "example/skills": {
+                    "ref": "a" * 40,
+                    "licensePath": "LICENSE",
+                    "licenseFile": "licenses/example-LICENSE",
+                }
+            },
+        }
+        files = {"SKILL.md": b"---\nname: helper\ndescription: Run the helper.\n---\n"}
+        with (
+            patch.object(
+                update_skills, "ROOT", Path(self.enterContext(tempfile.TemporaryDirectory()))
+            ),
+            patch.object(update_skills, "fetch_skill", return_value=files) as fetch,
+            patch.object(update_skills, "read_license", return_value=b"License.\n") as read_license,
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            update_skills.vendor_catalog(catalog)
+        paths = update_skills.catalog_paths(catalog, "example/skills")
+        self.assertEqual(fetch.call_args.kwargs["archive_paths"], paths)
+        self.assertEqual(read_license.call_args.kwargs["archive_paths"], paths)
+
     def test_archives_keep_only_the_skill_folders_and_license_the_catalog_uses(self):
         catalog = {
             "skills": {

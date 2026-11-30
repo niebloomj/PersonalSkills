@@ -150,6 +150,7 @@ class UpstreamUpdateTests(unittest.TestCase):
             self.licenses[source] = b"MIT License.\n"
         (self.root / "catalog.json").write_text(update_skills.catalog_text(self.catalog))
         self.executables = {"docs": set(), "tools": set()}
+        self.archive_paths = []
         self.relation = "ahead"
         for target, value in (
             ("ROOT", self.root),
@@ -182,6 +183,7 @@ class UpstreamUpdateTests(unittest.TestCase):
         return plugin["skills"]
 
     def fetch(self, repository, ref, source_path, name, tree_cache, exclude=None, *, archive_paths):
+        self.archive_paths.append((repository, archive_paths))
         tree_cache[(repository, ref)] = {
             "tree": [
                 {
@@ -196,6 +198,21 @@ class UpstreamUpdateTests(unittest.TestCase):
 
     def update(self, only):
         return update_skills.update_catalog(update_skills.load_catalog(), only=only)
+
+    def test_updates_read_each_source_through_its_catalog_paths(self):
+        with patch.object(
+            update_skills, "read_license", wraps=update_skills.read_license
+        ) as read_license:
+            self.update(None)
+        expected = sorted(
+            (source, update_skills.catalog_paths(self.catalog, source))
+            for source in self.catalog["sources"]
+        )
+        licenses = [
+            (call.args[0], call.kwargs["archive_paths"]) for call in read_license.mock_calls
+        ]
+        self.assertEqual(sorted(self.archive_paths), expected)
+        self.assertEqual(sorted(licenses), expected)
 
     def pins(self):
         catalog = json.loads((self.root / "catalog.json").read_text())
