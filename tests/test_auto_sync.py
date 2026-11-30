@@ -167,16 +167,21 @@ class CheckoutTests(Isolated):
         self.trust("owner")
         self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
         checked = self.head(self.upstream)
+        read_trust = auto_sync.trusted_mergers
 
-        def merged_while_another_fetch_lands(slug, sha):
+        def another_fetch_lands(home):
             self.commit(self.upstream, "print('unchecked')", filename="scripts/auto_sync.py")
             self.git(self.checkout, "fetch", "--quiet", "origin", "main")
-            return "owner", 41
+            return read_trust(home)
 
-        self.patch(auto_sync, "pull_request_merger", merged_while_another_fetch_lands)
+        self.patch(auto_sync, "trusted_mergers", another_fetch_lands)
+        self.patch(
+            auto_sync,
+            "pull_request_merger",
+            lambda slug, sha: ("owner", 41) if sha == checked else ("stranger", 7),
+        )
         code, _ = self.run_job()
-        self.assertEqual(code, 0)
-        self.assertEqual(self.head(self.checkout), checked)
+        self.assertEqual((code, self.head(self.checkout)), (0, checked))
 
     def test_code_merged_by_someone_else_still_waits(self):
         self.trust("owner")
