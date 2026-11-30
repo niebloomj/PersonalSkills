@@ -279,6 +279,25 @@ class CheckoutTests(Isolated):
         self.assertEqual(blocked, ["the checkout is on feature, not main"])
 
 
+class GitHubRemoteTests(unittest.TestCase):
+    def test_owner_and_repository_are_parsed(self):
+        for remote in (
+            "https://github.com/owner/catalog.git",
+            "git@github.com:owner/catalog.git",
+            "ssh://git@github.com/owner/catalog",
+        ):
+            self.assertEqual(auto_sync.GITHUB_REMOTE.match(remote)["slug"], "owner/catalog")
+
+    def test_dot_segments_are_rejected(self):
+        for remote in (
+            "https://github.com/../catalog.git",
+            "https://github.com/owner/..",
+            "https://github.com/./catalog",
+            "https://github.com/owner/.git",
+        ):
+            self.assertIsNone(auto_sync.GITHUB_REMOTE.match(remote), remote)
+
+
 class BlockedNoticeTests(Isolated):
     START = datetime(2026, 11, 23, 12, tzinfo=UTC)
 

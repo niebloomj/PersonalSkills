@@ -37,7 +37,7 @@ CONTENT_DIRECTORIES = ("skills/", "licenses/")
 CONTENT_FILES = frozenset({"catalog.json", ".claude-plugin/marketplace.json"})
 GITHUB_REMOTE = re.compile(
     r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
-    r"(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+    r"(?P<slug>[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*?)(?:\.git)?/?$"
 )
 GITHUB_TIMEOUT_SECONDS = 20
 BACKUP_NAME = re.compile(r"\d{8}T\d{6}Z(?:-[0-9a-f]{8})?|cc-switch-[0-9a-f]{32}")
