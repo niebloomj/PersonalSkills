@@ -210,6 +210,36 @@ class CheckoutTests(Isolated):
         self.assertEqual((code, self.head(self.checkout)), (0, before))
         self.assertIn("could not confirm who merged", output)
 
+    def test_moving_a_script_into_skills_counts_as_code(self):
+        self.commit(self.upstream, "print('guard')\n" * 20, filename="scripts/guard.py")
+        self.git(self.checkout, "pull", "--quiet", "--ff-only")
+        before = self.head(self.checkout)
+        (self.upstream / "skills/demo").mkdir(parents=True)
+        self.git(self.upstream, "mv", "scripts/guard.py", "skills/demo/guard.py")
+        self.git(self.upstream, "commit", "--quiet", "-m", "move")
+        self.git(self.upstream, "push", "--quiet", "origin", "HEAD:main")
+        code, output = self.run_job()
+        self.assertEqual((code, self.synced, self.head(self.checkout)), (0, [], before))
+        self.assertIn("origin/main changes scripts/guard.py", output)
+
+    def test_a_trusted_merge_is_checked_for_moved_scripts(self):
+        self.commit(self.upstream, "print('guard')\n" * 20, filename="scripts/guard.py")
+        self.git(self.checkout, "pull", "--quiet", "--ff-only")
+        self.trust("owner")
+        (self.upstream / "skills/demo").mkdir(parents=True)
+        self.git(self.upstream, "mv", "scripts/guard.py", "skills/demo/guard.py")
+        self.git(self.upstream, "commit", "--quiet", "-m", "move")
+        self.git(self.upstream, "push", "--quiet", "origin", "HEAD:main")
+        moved = self.head(self.upstream)
+        lookups = []
+        self.patch(
+            auto_sync,
+            "pull_request_merger",
+            lambda slug, sha: lookups.append(sha) or ("owner", 41),
+        )
+        code, _ = self.run_job()
+        self.assertEqual((code, lookups), (0, [moved]))
+
     def test_lookalike_content_paths_count_as_code(self):
         before = self.head(self.checkout)
         self.commit(self.upstream, "print('hi')", filename="catalog.json.py")

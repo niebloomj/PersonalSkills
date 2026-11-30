@@ -160,7 +160,9 @@ def untrusted_code(repository: Path, trusted: set[str], target: str) -> str | No
         return "git config rewrites origin to another URL"
     commits = git(repository, "rev-list", "--first-parent", "--reverse", f"HEAD..{target}")
     for sha in commits.splitlines():
-        changed = git(repository, "diff", "--name-only", f"{sha}^1", sha).splitlines()
+        changed = git(
+            repository, "diff", "--name-only", "--no-renames", f"{sha}^1", sha
+        ).splitlines()
         if all(is_content(path) for path in changed):
             continue
         try:
@@ -193,7 +195,9 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
         log(f"Could not fetch origin/main, so syncing the current checkout: {error}")
         return True, "origin/main could not be fetched"
     target = git(repository, "rev-parse", "--verify", "origin/main^{commit}")
-    incoming = git(repository, "diff", "--name-only", f"HEAD...{target}").splitlines()
+    incoming = git(
+        repository, "diff", "--name-only", "--no-renames", f"HEAD...{target}"
+    ).splitlines()
     if code := [path for path in incoming if not is_content(path)]:
         trusted = trusted_mergers(home)
         problem = untrusted_code(repository, trusted, target) if trusted else "no trustedMergers"
