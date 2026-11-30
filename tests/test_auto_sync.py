@@ -163,6 +163,21 @@ class CheckoutTests(Isolated):
         self.assertEqual(lookups, [("owner/catalog", merge)])
         self.assertIn("merged by owner in #41", output)
 
+    def test_only_the_checked_commit_is_pulled(self):
+        self.trust("owner")
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        checked = self.head(self.upstream)
+
+        def merged_while_another_fetch_lands(slug, sha):
+            self.commit(self.upstream, "print('unchecked')", filename="scripts/auto_sync.py")
+            self.git(self.checkout, "fetch", "--quiet", "origin", "main")
+            return "owner", 41
+
+        self.patch(auto_sync, "pull_request_merger", merged_while_another_fetch_lands)
+        code, _ = self.run_job()
+        self.assertEqual(code, 0)
+        self.assertEqual(self.head(self.checkout), checked)
+
     def test_code_merged_by_someone_else_still_waits(self):
         self.trust("owner")
         before = self.head(self.checkout)
