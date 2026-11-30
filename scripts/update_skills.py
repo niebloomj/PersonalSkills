@@ -743,21 +743,23 @@ def download_archive(repository: str, ref: str, paths: tuple[str, ...]) -> dict[
             files = unpack_archive(stream, paths)
             while stream.read(ARCHIVE_CHUNK_BYTES):
                 pass
-        except (OSError, ValueError, tarfile.TarError) as error:
+        except Exception as error:
             failure = error
         finally:
             process.stdout.close()
+        status: int | None
         try:
             status = process.wait(timeout=ARCHIVE_EXIT_SECONDS)
         except subprocess.TimeoutExpired:
             process.kill()
-            status = process.wait()
-        if status > 0:
+            process.wait()
+            status = None
+        if status and (status > 0 or failure is None):
             errors.seek(0)
             detail = errors.read(MAX_FILE_BYTES).decode("utf-8", errors="replace").strip()
             raise ValueError(detail or f"gh exited with status {status}") from failure
         if failure is not None:
-            raise failure
+            raise ValueError(str(failure) or type(failure).__name__) from failure
     return files
 
 
@@ -766,7 +768,7 @@ def archive_files(repository: str, ref: str, paths: tuple[str, ...]) -> dict[str
     if key not in ARCHIVES:
         try:
             ARCHIVES[key] = download_archive(repository, ref, paths)
-        except (OSError, ValueError, tarfile.TarError) as error:
+        except (OSError, ValueError) as error:
             print(
                 f"Could not use the {repository} archive at {ref[:12]} ({error}); "
                 "fetching its files one at a time.",

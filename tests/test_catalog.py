@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import time
 import unittest
+import zlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -645,6 +646,24 @@ class CatalogTests(unittest.TestCase):
             self.download(self.served(self.archive_bytes(archive)), paths),
             {"skills/docs/SKILL.md": b"Docs.\n", "LICENSE": b"MIT License.\n"},
         )
+
+    def test_a_cut_off_gzip_header_reports_the_gh_error(self):
+        with self.assertRaisesRegex(ValueError, r"^gh: connection reset$"):
+            self.download(
+                ["sh", "-c", r"printf '\037\213\010'; echo 'gh: connection reset' >&2; exit 1"]
+            )
+
+    def test_an_archive_cut_short_by_a_signal_is_not_used(self):
+        tar = gzip.decompress(
+            self.archive_bytes(
+                {"skills/docs/SKILL.md": b"Skill.\n", "skills/docs/guide.md": b"G\n"}
+            )
+        )
+        compressor = zlib.compressobj(9, zlib.DEFLATED, 31)
+        first_file = compressor.compress(tar[:1024]) + compressor.flush(zlib.Z_SYNC_FLUSH)
+        path = Path(self.served(first_file)[1])
+        with self.assertRaisesRegex(ValueError, "gh exited with status -15"):
+            self.download(["sh", "-c", f"cat '{path}'; kill -TERM $$"])
 
     def test_streamed_archives_do_not_keep_every_file_header(self):
         archive = self.archive_bytes({f"assets/file{index}.txt": b"x" for index in range(50)})
