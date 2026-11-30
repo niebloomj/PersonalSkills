@@ -194,7 +194,7 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
     except GitError as error:
         log(f"Could not fetch origin/main, so syncing the current checkout: {error}")
         return True, "origin/main could not be fetched"
-    target = git(repository, "rev-parse", "--verify", "origin/main^{commit}")
+    target = git(repository, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}")
     incoming = git(
         repository, "diff", "--name-only", "--no-renames", f"HEAD...{target}"
     ).splitlines()

@@ -183,6 +183,18 @@ class CheckoutTests(Isolated):
         code, _ = self.run_job()
         self.assertEqual((code, self.head(self.checkout)), (0, checked))
 
+    def test_a_tag_named_origin_main_is_not_followed(self):
+        self.git(self.upstream, "switch", "--quiet", "-c", "unmerged")
+        self.commit(self.upstream, "unreviewed", push=False, filename="skills/docs/SKILL.md")
+        self.git(self.upstream, "push", "--quiet", "origin", "unmerged")
+        self.git(self.upstream, "tag", "origin/main", "unmerged")
+        self.git(self.upstream, "push", "--quiet", "origin", "refs/tags/origin/main")
+        self.git(self.upstream, "switch", "--quiet", "main")
+        self.commit(self.upstream, "reviewed", filename="skills/docs/SKILL.md")
+        self.git(self.checkout, "fetch", "--quiet")
+        code, _ = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, self.head(self.upstream)))
+
     def test_code_merged_by_someone_else_still_waits(self):
         self.trust("owner")
         before = self.head(self.checkout)
