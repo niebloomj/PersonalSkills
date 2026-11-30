@@ -65,7 +65,13 @@ from `origin/main` stops the run. It also fast-forwards only skill content
 (`skills/`, `licenses/`, `catalog.json`, and the marketplace file); when
 `origin/main` changes anything else, such as these scripts, it skips and asks you
 to review and pull by hand, so a push to this repository cannot run new code on
-your Mac unattended. When CC-Switch manages skills, link changes
+your Mac unattended. To skip that stop for code you already reviewed when you
+merged it, list your GitHub username under `trustedMergers` in the machine-local
+`~/.local/state/personal-skills/config.json`. Code then fast-forwards only when
+every commit on `main` that changes it is the merge of a pull request into `main`
+that GitHub reports one of those users merged. A direct push, a merge by anyone
+else, or an unreachable GitHub API still stops for a manual pull. When CC-Switch
+manages skills, link changes
 wait until CC-Switch is fully quit. Waiting changes, audit problems, and errors
 raise a macOS notification, as does syncing that stays blocked for more than a
 day (at most once a day). Every run is logged to
