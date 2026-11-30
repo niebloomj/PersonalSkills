@@ -18,6 +18,7 @@
     "python-type-safety": "General instructional material with little additional value alongside the retained Python guidance.",
     "remembering-conversations": "Requires a separate episodic-memory backend rather than the existing memory workflow.",
     "security-review": "Broad web-app checklist overlapping the retained specialist security skills.",
+    "skill-creator": "Renamed to anthropic-skill-creator so it can be installed next to the company skill-creator.",
     "skill-improver": "Requires an external plugin workflow and reviewer that are not self-contained in the skill.",
     "tdd": "Overlaps the retained test-driven-development workflow, which implement-spec now calls.",
     "typescript-advanced-types": "General instructional material with little additional value.",
@@ -35,6 +36,17 @@
     "agents-md": {
       "source": "getsentry/skills",
       "upstreamPath": "skills/agents-md"
+    },
+    "anthropic-skill-creator": {
+      "exclude": [
+        "scripts/__init__.py"
+      ],
+      "previousNames": [
+        "skill-creator"
+      ],
+      "source": "anthropics/skills",
+      "upstreamName": "skill-creator",
+      "upstreamPath": "skills/skill-creator"
     },
     "aws-billing-and-cost-management": {
       "source": "aws/agent-toolkit-for-aws",
@@ -292,13 +304,6 @@
     "sharp-edges": {
       "source": "trailofbits/skills",
       "upstreamPath": "plugins/sharp-edges/skills/sharp-edges"
-    },
-    "skill-creator": {
-      "exclude": [
-        "scripts/__init__.py"
-      ],
-      "source": "anthropics/skills",
-      "upstreamPath": "skills/skill-creator"
     },
     "skill-scanner": {
       "replaceMarkdown": {
