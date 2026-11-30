@@ -195,6 +195,25 @@ class CheckoutTests(Isolated):
         code, _ = self.run_job()
         self.assertEqual((code, self.head(self.checkout)), (0, self.head(self.upstream)))
 
+    def test_a_tag_named_like_the_remote_ref_is_not_followed(self):
+        self.git(self.upstream, "switch", "--quiet", "-c", "unmerged")
+        self.commit(self.upstream, "unreviewed", push=False, filename="skills/docs/SKILL.md")
+        self.git(self.upstream, "push", "--quiet", "origin", "unmerged")
+        self.git(self.upstream, "tag", "refs/remotes/origin/main", "unmerged")
+        self.git(self.upstream, "push", "--quiet", "origin", "refs/tags/refs/remotes/origin/main")
+        self.git(self.upstream, "switch", "--quiet", "main")
+        self.commit(self.upstream, "reviewed", filename="skills/docs/SKILL.md")
+        self.git(
+            self.checkout,
+            "config",
+            "remote.origin.fetch",
+            "+refs/heads/unmerged:refs/remotes/origin/unmerged",
+        )
+        self.git(self.checkout, "update-ref", "-d", "refs/remotes/origin/main")
+        self.git(self.checkout, "fetch", "--quiet", "origin", "+refs/tags/*:refs/tags/*")
+        code, _ = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, self.head(self.upstream)))
+
     def test_a_merge_whose_first_parent_skips_this_checkout_waits(self):
         self.commit(self.upstream, "vulnerable = True", filename="scripts/auto_sync.py")
         old = self.head(self.upstream)

@@ -198,7 +198,14 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
         return False, reason
     before = git(repository, "rev-parse", "HEAD")
     try:
-        git(repository, "fetch", "--quiet", "origin", "main")
+        git(
+            repository,
+            "fetch",
+            "--quiet",
+            "--no-tags",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        )
     except GitError as error:
         log(f"Could not fetch origin/main, so syncing the current checkout: {error}")
         return True, "origin/main could not be fetched"
