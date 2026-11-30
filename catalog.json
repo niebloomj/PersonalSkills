@@ -5,6 +5,7 @@
     "claude-md-improver": "Use agents-md for the retained cross-agent instruction-file workflow.",
     "cloudflare": "Previously removed from the curated catalog.",
     "code-review": "Use sentry-code-review or standards-spec-review.",
+    "codebase-memory": "Redundant with codebase-memory-mcp: its tool descriptions, installer hooks and AGENTS.md block already carry the guidance, and upstream has no SKILL.md to pin.",
     "codex-cli-runtime": "Runtime-owned helper supplied by the Codex plugin, not a standalone skill.",
     "codex-result-handling": "Runtime-owned helper supplied by the Codex plugin, not a standalone skill.",
     "diagnosing-bugs": "Overlaps the retained systematic-debugging workflow.",
@@ -35,6 +36,38 @@
       "source": "getsentry/skills",
       "upstreamPath": "skills/agents-md"
     },
+    "aws-billing-and-cost-management": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-billing-and-cost-management"
+    },
+    "aws-cdk": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-cdk"
+    },
+    "aws-containers": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-containers"
+    },
+    "aws-deployment": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-deployment"
+    },
+    "aws-messaging-and-streaming": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-messaging-and-streaming"
+    },
+    "aws-observability": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-observability"
+    },
+    "aws-sdk-python-usage": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-sdk-python-usage"
+    },
+    "aws-serverless": {
+      "source": "aws/agent-toolkit-for-aws",
+      "upstreamPath": "skills/core-skills/aws-serverless"
+    },
     "brainstorming": {
       "replaceMarkdown": {
         "superpowers:": ""
@@ -45,6 +78,10 @@
     "break-ui": {
       "source": "emilkowalski/skills",
       "upstreamPath": "skills/break-ui"
+    },
+    "changelog-automation": {
+      "source": "wshobson/agents",
+      "upstreamPath": "plugins/documentation-generation/skills/changelog-automation"
     },
     "chief-of-staff": {
       "source": "mattpocock/skills",
@@ -77,6 +114,10 @@
       "source": "mattpocock/skills",
       "upstreamPath": "skills/engineering/domain-modeling"
     },
+    "e2e-testing-patterns": {
+      "source": "wshobson/agents",
+      "upstreamPath": "plugins/developer-essentials/skills/e2e-testing-patterns"
+    },
     "emil-design-eng": {
       "source": "emilkowalski/skills",
       "upstreamPath": "skills/emil-design-eng"
@@ -87,6 +128,10 @@
       },
       "source": "obra/superpowers",
       "upstreamPath": "skills/executing-plans"
+    },
+    "fastapi": {
+      "source": "fastapi/fastapi",
+      "upstreamPath": "fastapi/.agents/skills/fastapi"
     },
     "find-skills": {
       "source": "vercel-labs/skills",
@@ -103,12 +148,23 @@
       "source": "obra/superpowers",
       "upstreamPath": "skills/finishing-a-development-branch"
     },
+    "gh-address-comments": {
+      "exclude": [
+        "assets/github.png"
+      ],
+      "source": "openai/skills",
+      "upstreamPath": "skills/.curated/gh-address-comments"
+    },
     "gha-security-review": {
       "replaceMarkdown": {
         "allowed-tools: Read Grep Glob Bash Task": "allowed-tools: Read Grep Glob Task"
       },
       "source": "getsentry/skills",
       "upstreamPath": "skills/gha-security-review"
+    },
+    "github-actions-templates": {
+      "source": "wshobson/agents",
+      "upstreamPath": "plugins/cicd-automation/skills/github-actions-templates"
     },
     "gpt-image-2": {
       "exclude": [
@@ -169,6 +225,10 @@
       "source": "microsoft/playwright-cli",
       "upstreamPath": "skills/playwright-cli"
     },
+    "python-testing-patterns": {
+      "source": "wshobson/agents",
+      "upstreamPath": "plugins/python-development/skills/python-testing-patterns"
+    },
     "receiving-code-review": {
       "replaceMarkdown": {
         "superpowers:": ""
@@ -216,6 +276,10 @@
       "upstreamName": "code-review",
       "upstreamPath": "skills/code-review"
     },
+    "seo-audit": {
+      "source": "coreyhaines31/marketingskills",
+      "upstreamPath": "skills/seo-audit"
+    },
     "setup-matt-pocock-skills": {
       "manual": true,
       "source": "mattpocock/skills",
@@ -228,6 +292,13 @@
     "sharp-edges": {
       "source": "trailofbits/skills",
       "upstreamPath": "plugins/sharp-edges/skills/sharp-edges"
+    },
+    "skill-creator": {
+      "exclude": [
+        "scripts/__init__.py"
+      ],
+      "source": "anthropics/skills",
+      "upstreamPath": "skills/skill-creator"
     },
     "skill-scanner": {
       "replaceMarkdown": {
@@ -248,6 +319,10 @@
       },
       "source": "obra/superpowers",
       "upstreamPath": "skills/subagent-driven-development"
+    },
+    "supabase-postgres-best-practices": {
+      "source": "supabase/agent-skills",
+      "upstreamPath": "skills/supabase-postgres-best-practices"
     },
     "systematic-debugging": {
       "replaceMarkdown": {
@@ -304,6 +379,10 @@
       "source": "mattpocock/skills",
       "upstreamPath": "skills/productivity/wait-what"
     },
+    "webapp-testing": {
+      "source": "anthropics/skills",
+      "upstreamPath": "skills/webapp-testing"
+    },
     "writing-for-agents": {
       "source": "mattpocock/skills",
       "upstreamPath": "skills/productivity/writing-for-agents"
@@ -330,6 +409,18 @@
       "licensePath": "LICENSE",
       "ref": "18d61002379d024d8754318171479968c68ff6c4"
     },
+    "anthropics/skills": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/anthropics-skills-LICENSE.txt",
+      "licensePath": "skills/skill-creator/LICENSE.txt",
+      "ref": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba"
+    },
+    "aws/agent-toolkit-for-aws": {
+      "license": "Apache-2.0",
+      "licenseFile": "licenses/aws-agent-toolkit-for-aws-LICENSE",
+      "licensePath": "LICENSE",
+      "ref": "c542bfe01ba1d46348b3700b42d946c94804951b"
+    },
     "ayghri/i-have-adhd": {
       "license": "MIT",
       "licenseFile": "licenses/ayghri-i-have-adhd-LICENSE",
@@ -340,19 +431,25 @@
       "license": "MIT",
       "licenseFile": "licenses/blader-humanizer-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "b48c832f0f809c1b5658edbb838c2521b72f2413"
+      "ref": "a32f24407364c74c812b43c15926d638bee1e072"
     },
     "coreyhaines31/marketingskills": {
       "license": "MIT",
       "licenseFile": "licenses/coreyhaines31-marketingskills-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "1f837447b20bb6f0e72d87b80ece1c221c362c7d"
+      "ref": "5b2b400eec1e7e1cec76245a715d0b0d4fd2a9c1"
     },
     "emilkowalski/skills": {
       "license": "MIT",
       "licenseFile": "licenses/emilkowalski-skills-LICENSE",
       "licensePath": "LICENSE",
       "ref": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
+    },
+    "fastapi/fastapi": {
+      "license": "MIT",
+      "licenseFile": "licenses/fastapi-fastapi-LICENSE",
+      "licensePath": "LICENSE",
+      "ref": "05e6df7e906c3decba377c37548019973f40bf15"
     },
     "getsentry/skills": {
       "license": "Apache-2.0",
@@ -364,7 +461,7 @@
       "license": "FSL-1.1-Apache-2.0",
       "licenseFile": "licenses/getsentry-toolkit-cli-LICENSE.md",
       "licensePath": "packages/cli/LICENSE.md",
-      "ref": "5fe9f23b9abed9323c1f44cab26f50110f103959"
+      "ref": "8a4702e180b667b68ea7c51708adba2c7d483ece"
     },
     "mattpocock/skills": {
       "license": "MIT",
@@ -376,7 +473,7 @@
       "license": "Apache-2.0",
       "licenseFile": "licenses/microsoft-playwright-cli-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "b21724888b8100b05ef8dee3a92f2bb03bf4dcde"
+      "ref": "c872a33cec77fa03c28fa7c6d1ad99d15d04ce42"
     },
     "obra/superpowers": {
       "license": "MIT",
@@ -396,6 +493,12 @@
       "licensePath": "skills/.curated/security-best-practices/LICENSE.txt",
       "ref": "49f948faa9258a0c61caceaf225e179651397431"
     },
+    "supabase/agent-skills": {
+      "license": "MIT",
+      "licenseFile": "licenses/supabase-agent-skills-LICENSE",
+      "licensePath": "LICENSE",
+      "ref": "c9be0e931b7930f7d02126d04774d904c381e7d7"
+    },
     "trailofbits/skills": {
       "license": "CC-BY-SA-4.0",
       "licenseFile": "licenses/trailofbits-skills-LICENSE",
@@ -413,6 +516,12 @@
       "licenseFile": "licenses/vercel-labs-skills-LICENSE",
       "licensePath": "LICENSE",
       "ref": "b716f9dc2ba36b6aa8f0080615e5a3a6caeac63b"
+    },
+    "wshobson/agents": {
+      "license": "MIT",
+      "licenseFile": "licenses/wshobson-agents-LICENSE",
+      "licensePath": "LICENSE",
+      "ref": "42203085cfc5736204bf0f6d436dff7e1da0bf3f"
     }
   }
 }

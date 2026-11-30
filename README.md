@@ -10,7 +10,7 @@ Requires Python 3.11+, symlink support, and a persistent checkout. GitHub CLI is
 check upstream sources, but installation itself uses only local files.
 
 ```sh
-gh repo clone niebloomj/Skills ~/Documents/PersonalSkills
+gh repo clone niebloomj/PersonalSkills ~/Documents/PersonalSkills
 cd ~/Documents/PersonalSkills
 python3 scripts/sync_skills.py
 python3 scripts/sync_skills.py --apply
@@ -65,7 +65,13 @@ from `origin/main` stops the run. It also fast-forwards only skill content
 (`skills/`, `licenses/`, `catalog.json`, and the marketplace file); when
 `origin/main` changes anything else, such as these scripts, it skips and asks you
 to review and pull by hand, so a push to this repository cannot run new code on
-your Mac unattended. When CC-Switch manages skills, link changes
+your Mac unattended. To skip that stop for code you already reviewed when you
+merged it, list your GitHub username under `trustedMergers` in the machine-local
+`~/.local/state/personal-skills/config.json`. Code then fast-forwards only when
+every commit on `main` that changes it is the merge of a pull request into `main`
+that GitHub reports one of those users merged. A direct push, a merge by anyone
+else, or an unreachable GitHub API still stops for a manual pull. When CC-Switch
+manages skills, link changes
 wait until CC-Switch is fully quit. Waiting changes, audit problems, and errors
 raise a macOS notification, as does syncing that stays blocked for more than a
 day (at most once a day). Every run is logged to
@@ -87,19 +93,22 @@ a missing permission, interpreter, or checkout, still raises a notification.
 
 ## Install as Claude Code plugins
 
-This repository is also a Claude Code plugin marketplace, `niebloomj-skills`, with
-one plugin per skill. Use it on machines that don't run the sync:
+This repository is also a Claude Code plugin marketplace, `niebloomj-skills`, that
+bundles every skill into one plugin, also named `niebloomj-skills`. Use it on machines
+that don't run the sync:
 
 ```sh
-claude plugin marketplace add niebloomj/Skills
-claude plugin install i-have-adhd@niebloomj-skills
+claude plugin marketplace add niebloomj/PersonalSkills
+claude plugin install niebloomj-skills@niebloomj-skills
 claude plugin marketplace update niebloomj-skills
 ```
 
 A plugin skill runs with its plugin name as a prefix, such as
-`/i-have-adhd:i-have-adhd`. Plugins come from `main`, so they carry the same
-reviewed content. Don't also install them on a machine that runs the sync, or
-each skill appears twice.
+`/niebloomj-skills:i-have-adhd`. The plugin comes from `main`, so it carries the same
+reviewed content, and installing it gives you every skill; you can't pick a subset.
+The skills have different upstream licenses, so the plugin declares none; each
+skill's license is under [`licenses/`](licenses/). Don't also install the plugin on a
+machine that runs the sync, or each skill appears twice.
 [`.claude-plugin/marketplace.json`](.claude-plugin/marketplace.json) is generated
 from the catalog by the updater and `--vendor`; `--check` fails when it is stale.
 
@@ -120,8 +129,9 @@ or symlinked client variants. Missing registered lockfiles are errors, not silen
 
 Machine-specific configuration is private, outside this repository:
 `~/.local/state/personal-skills/config.json`. It remembers external lockfiles and
-can specify absolute `extraRoots`, explicit runtime-owned `exemptRoots`, and
-additional `retired` IDs. `externalOwners` preserves selected company repository
+can specify absolute `extraRoots`, explicit runtime-owned `exemptRoots`,
+`excludedRoots` for detected agents you don't use (never linked or audited;
+`~/.agents/skills` cannot be excluded), and additional `retired` IDs. `externalOwners` preserves selected company repository
 discovery entries when migrating CC-Switch.
 
 An exact-path `retainedDanglingLinks` list can acknowledge deliberately retained
@@ -177,6 +187,10 @@ contain private configuration and must never be committed or shared.
   fourteen replacements are present; native runtime plugins are untouched. If the
   Codex config cannot be edited safely, sync leaves it unchanged, reports it as
   skipped, and audit fails until it is resolved.
+- `codebase-memory` is retired. The `codebase-memory-mcp` server's tool descriptions,
+  installer hooks and `AGENTS.md` block already carry its guidance, and upstream
+  compiles the skill into the binary, so there is no file to pin. If the MCP
+  installer writes the skill again, sync retires it.
 - `grill-me` is retired in favor of `grilling`.
 - Trail of Bits retired `ask-questions-if-underspecified`; its obsolete copy is
   removed rather than frozen into this collection.

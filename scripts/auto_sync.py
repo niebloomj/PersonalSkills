@@ -19,6 +19,7 @@ import subprocess
 import sys
 import time
 import traceback
+import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -32,7 +33,13 @@ INTERVAL_SECONDS = 6 * 60 * 60
 GIT_TIMEOUT_SECONDS = 120
 NOTIFIED = 3
 BLOCKED_NOTICE = timedelta(hours=24)
-CONTENT_PATHS = ("skills/", "licenses/", "catalog.json", ".claude-plugin/marketplace.json")
+CONTENT_DIRECTORIES = ("skills/", "licenses/")
+CONTENT_FILES = frozenset({"catalog.json", ".claude-plugin/marketplace.json"})
+GITHUB_REMOTE = re.compile(
+    r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"(?P<slug>[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*?)(?:\.git)?/?$"
+)
+GITHUB_TIMEOUT_SECONDS = 20
 BACKUP_NAME = re.compile(r"\d{8}T\d{6}Z(?:-[0-9a-f]{8})?|cc-switch-[0-9a-f]{32}")
 BACKUP_DAYS = 30
 BACKUPS_KEPT = 5
@@ -97,7 +104,79 @@ def git(repository: Path, *arguments: str) -> str:
     return result.stdout.strip()
 
 
-def update_checkout(repository: Path) -> tuple[bool, str | None]:
+def is_content(path: str) -> bool:
+    """Skill content is whole files under the content directories or the exact catalog files."""
+    return path in CONTENT_FILES or path.startswith(CONTENT_DIRECTORIES)
+
+
+def rewritten_remote(repository: Path, remote: str) -> bool:
+    """True when git config (insteadOf) would fetch origin from somewhere other than `remote`."""
+    return git(repository, "ls-remote", "--get-url", "origin") != remote
+
+
+def github_json(path: str) -> Any:
+    request = urllib.request.Request(
+        f"https://api.github.com/{path}",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "personal-skills-sync"},
+    )
+    with urllib.request.urlopen(request, timeout=GITHUB_TIMEOUT_SECONDS) as response:
+        return json.loads(response.read())
+
+
+def pull_request_merger(slug: str, sha: str) -> tuple[str, int] | None:
+    """Return (merger, number) when `sha` is the merge of a pull request into main."""
+    for pull in github_json(f"repos/{slug}/commits/{sha}/pulls"):
+        if pull.get("merge_commit_sha") != sha or pull.get("base", {}).get("ref") != "main":
+            continue
+        detail = github_json(f"repos/{slug}/pulls/{int(pull['number'])}")
+        login = (detail.get("merged_by") or {}).get("login")
+        if detail.get("merged") and detail.get("merge_commit_sha") == sha and login:
+            return login, int(detail["number"])
+    return None
+
+
+def trusted_mergers(home: Path) -> set[str]:
+    value = sync_skills.read_json(home / sync_skills.STATE / "config.json", {}).get(
+        "trustedMergers", []
+    )
+    if not isinstance(value, list) or not all(isinstance(name, str) for name in value):
+        raise ValueError("trustedMergers must be a list of GitHub usernames")
+    return set(value)
+
+
+def untrusted_code(repository: Path, trusted: set[str]) -> str | None:
+    """Explain why incoming code needs a manual pull, or None when trusted people merged it.
+
+    Every first-parent commit on origin/main that changes code must be the merge of a
+    pull request into main by a trusted GitHub user. Any doubt keeps the manual pull.
+    """
+    try:
+        remote = git(repository, "config", "--get", "remote.origin.url")
+    except GitError:
+        remote = ""
+    if not (match := GITHUB_REMOTE.match(remote)):
+        return "origin is not a GitHub repository"
+    if rewritten_remote(repository, remote):
+        return "git config rewrites origin to another URL"
+    commits = git(repository, "rev-list", "--first-parent", "--reverse", "HEAD..origin/main")
+    for sha in commits.splitlines():
+        changed = git(repository, "diff", "--name-only", f"{sha}^1", sha).splitlines()
+        if all(is_content(path) for path in changed):
+            continue
+        try:
+            merged = pull_request_merger(match["slug"], sha)
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            return f"could not confirm who merged {sha[:12]}: {error}"
+        if merged is None:
+            return f"{sha[:12]} changes code but is not a merged pull request"
+        login, number = merged
+        if login not in trusted:
+            return f"#{number} was merged by {login}"
+        log(f"Accepting code in {sha[:12]}: merged by {login} in #{number}.")
+    return None
+
+
+def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
     branch = git(repository, "branch", "--show-current")
     if branch != "main":
         reason = f"the checkout is on {branch or 'a detached HEAD'}, not main"
@@ -114,11 +193,15 @@ def update_checkout(repository: Path) -> tuple[bool, str | None]:
         log(f"Could not fetch origin/main, so syncing the current checkout: {error}")
         return True, "origin/main could not be fetched"
     incoming = git(repository, "diff", "--name-only", "HEAD...origin/main").splitlines()
-    if code := [path for path in incoming if not path.startswith(CONTENT_PATHS)]:
-        more = f" and {len(code) - 1} other file(s)" if len(code) > 1 else ""
-        reason = f"origin/main changes {code[0]}{more}; review it and pull by hand"
-        log(f"Skipped: {reason}.")
-        return False, reason
+    if code := [path for path in incoming if not is_content(path)]:
+        trusted = trusted_mergers(home)
+        problem = untrusted_code(repository, trusted) if trusted else "no trustedMergers"
+        if problem is not None:
+            more = f" and {len(code) - 1} other file(s)" if len(code) > 1 else ""
+            reason = f"origin/main changes {code[0]}{more}; review it and pull by hand"
+            detail = f" ({problem})" if trusted else ""
+            log(f"Skipped: {reason}{detail}.")
+            return False, reason
     try:
         git(repository, "merge", "--ff-only", "--quiet", "origin/main")
     except GitError as error:
@@ -277,7 +360,7 @@ def run(repository: Path, home: Path, *, pull: bool = True) -> int:
     try:
         if not pull:
             return sync(repository, home)
-        proceed, blocked = update_checkout(repository)
+        proceed, blocked = update_checkout(repository, home)
         code = run_updated_copy(repository, home) if proceed else 0
         if code not in (0, NOTIFIED):
             log(f"Error: the sync exited {code} without reporting why.")
