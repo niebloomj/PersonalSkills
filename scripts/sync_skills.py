@@ -187,7 +187,7 @@ def plan(repository: Path, home: Path, config: dict[str, Any]) -> list[dict[str,
         raise ValueError(
             f"Catalog IDs collide with an external registry: {sorted(external & catalog['skills'].keys())}"
         )
-    retired = set(catalog.get("retired", {})) | set(config.get("retired", []))
+    retired = (set(catalog.get("retired", {})) - external) | set(config.get("retired", []))
     if retired & (catalog["skills"].keys() | external):
         raise ValueError("A retired skill is still present in an approved source")
     for name in retired | external:
@@ -372,11 +372,11 @@ def synchronize(
     def migrate_cc_switch() -> None:
         nonlocal cc_result
         if adapter is not None:
-            cc_result = adapter.migrate(repository, home, apply=True)
+            cc_result = adapter.migrate(repository, home, apply=True, config=config)
 
     backup = apply_actions(actions, home, migrate_cc_switch) if apply else None
     if not apply and adapter is not None:
-        cc_result = adapter.migrate(repository, home, apply=False)
+        cc_result = adapter.migrate(repository, home, apply=False, config=config)
     return {"actions": actions, "backup": backup, "ccSwitch": cc_result}
 
 
@@ -430,7 +430,7 @@ def audit(repository: Path, home: Path, *, external_locks: list[Path] | None = N
     if config.get("ccSwitchManaged"):
         import cc_switch_skills
 
-        metadata = cc_switch_skills.migrate(repository, home, apply=False)
+        metadata = cc_switch_skills.migrate(repository, home, apply=False, config=config)
         if any(metadata.get(key) for key in CC_SWITCH_CHANGES):
             problems.append("CC-Switch skill metadata or storage settings require synchronization")
     return problems

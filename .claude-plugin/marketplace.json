@@ -15,6 +15,7 @@
       "skills": [
         "./skills/agentic-actions-auditor",
         "./skills/agents-md",
+        "./skills/anthropic-skill-creator",
         "./skills/aws-billing-and-cost-management",
         "./skills/aws-cdk",
         "./skills/aws-containers",
@@ -67,7 +68,6 @@
         "./skills/setup-matt-pocock-skills",
         "./skills/setup-pre-commit",
         "./skills/sharp-edges",
-        "./skills/skill-creator",
         "./skills/skill-scanner",
         "./skills/standards-spec-review",
         "./skills/subagent-driven-development",

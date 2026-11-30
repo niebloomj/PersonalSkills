@@ -160,6 +160,32 @@ class SyncTests(unittest.TestCase):
         self.assertIn("Registry content.", (external / "SKILL.md").read_text())
         self.assertEqual(self.module().audit(self.repo, self.home, external_locks=[lock]), [])
 
+    def test_a_retired_name_another_registry_owns_here_is_left_alone(self):
+        self.catalog["retired"] = {"company-owned": "Renamed", "obsolete": "Retired"}
+        self.write_catalog()
+        owned = self.home / ".agents/skills/company-owned"
+        self.skill(owned, "company-owned", "Registry content.")
+        obsolete = self.home / ".agents/skills/obsolete"
+        self.skill(obsolete, "obsolete", "Old content.")
+        lock = self.home / "registry.json"
+        lock.write_text(
+            json.dumps({"skills": {"company-owned": {"packageName": "company-package"}}})
+        )
+        self.module().synchronize(self.repo, self.home, apply=True, external_locks=[lock])
+        self.assertIn("Registry content.", (owned / "SKILL.md").read_text())
+        self.assertFalse(obsolete.exists())
+        self.assertEqual(self.module().audit(self.repo, self.home, external_locks=[lock]), [])
+
+    def test_retiring_a_name_another_registry_owns_here_still_fails(self):
+        lock = self.home / "registry.json"
+        lock.write_text(
+            json.dumps({"skills": {"company-owned": {"packageName": "company-package"}}})
+        )
+        with self.assertRaisesRegex(ValueError, "still present in an approved source"):
+            self.module().synchronize(
+                self.repo, self.home, retired=["company-owned"], external_locks=[lock]
+            )
+
     def test_external_snapshot_is_relinked_without_overwriting_registry_content(self):
         canonical = self.home / ".agents/skills/company-owned"
         self.skill(canonical, "company-owned", "Current registry content.")

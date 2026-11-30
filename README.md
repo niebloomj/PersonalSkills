@@ -181,6 +181,9 @@ contain private configuration and must never be committed or shared.
 - `standards-spec-review`: Matt Pocock's separate standards/spec review,
   explicitly invoked. There is no generic `code-review` ID in this catalog;
   application-bundled commands are outside its scope.
+- `anthropic-skill-creator`: Anthropic's `skill-creator`, renamed so it can be
+  installed next to the company skill of that name on the work laptop. Only its
+  `name:` line differs from upstream.
 - Superpowers' complete fourteen-skill set shares one upstream revision. Its
   skill references are unqualified so no `superpowers:` plugin namespace is
   required. The duplicate Codex Superpowers plugin is disabled only when all
@@ -197,7 +200,15 @@ contain private configuration and must never be committed or shared.
 - Standalone Codex runtime-helper copies are retired. Their native plugin
   remains responsible for the matching helpers and runtime scripts.
 - Curation retirements are recorded in `catalog.json`. Sync backs up and removes
-  their global projections and CC-Switch rows instead of reinstalling them.
+  their global projections and CC-Switch rows instead of reinstalling them. The
+  exception is a name that an external lock owns on that machine: the registry's
+  skill, its links, and its CC-Switch row are left alone. That is how
+  `skill-creator` is retired without touching the company skill.
+- A renamed skill lists its old names in `previousNames`, so CC-Switch moves the
+  old row instead of adding a second one. If an external lock later stops owning
+  one of those names while CC-Switch still has its row, sync stops with
+  `Multiple installed names could map to <skill>`. Remove that stale skill in
+  CC-Switch, then sync again.
 
 Vendored invocation-only skills carry both standard `disable-model-invocation` metadata
 and Codex's `policy.allow_implicit_invocation: false`. Workflows such as
