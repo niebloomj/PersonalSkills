@@ -159,7 +159,15 @@ def untrusted_code(repository: Path, trusted: set[str], target: str) -> str | No
     if rewritten_remote(repository, remote):
         return "git config rewrites origin to another URL"
     commits = git(repository, "rev-list", "--first-parent", "--reverse", f"HEAD..{target}")
-    for sha in commits.splitlines():
+    commits = commits.splitlines()
+    if commits:
+        try:
+            parent = git(repository, "rev-parse", "--verify", f"{commits[0]}^1")
+        except GitError:
+            parent = ""
+        if parent != git(repository, "rev-parse", "HEAD"):
+            return "origin/main's first-parent history does not continue from HEAD"
+    for sha in commits:
         changed = git(
             repository, "diff", "--name-only", "--no-renames", f"{sha}^1", sha
         ).splitlines()

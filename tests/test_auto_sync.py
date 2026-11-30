@@ -195,6 +195,21 @@ class CheckoutTests(Isolated):
         code, _ = self.run_job()
         self.assertEqual((code, self.head(self.checkout)), (0, self.head(self.upstream)))
 
+    def test_a_merge_whose_first_parent_skips_this_checkout_waits(self):
+        self.commit(self.upstream, "vulnerable = True", filename="scripts/auto_sync.py")
+        old = self.head(self.upstream)
+        self.commit(self.upstream, "vulnerable = False", filename="scripts/auto_sync.py")
+        self.git(self.checkout, "pull", "--quiet", "--ff-only")
+        pulled = self.head(self.checkout)
+        self.trust("owner")
+        tree = self.git(self.upstream, "rev-parse", f"{old}^{{tree}}")
+        crafted = self.git(self.upstream, "commit-tree", tree, "-p", old, "-p", pulled, "-m", "m")
+        self.git(self.upstream, "push", "--quiet", "origin", f"{crafted}:main")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("owner", 41))
+        code, output = self.run_job()
+        self.assertEqual((code, self.synced, self.head(self.checkout)), (0, [], pulled))
+        self.assertIn("first-parent history does not continue from HEAD", output)
+
     def test_code_merged_by_someone_else_still_waits(self):
         self.trust("owner")
         before = self.head(self.checkout)
