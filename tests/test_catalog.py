@@ -621,6 +621,22 @@ class CatalogTests(unittest.TestCase):
                 notice,
             )
 
+    def test_a_symlinked_license_asks_for_the_file_it_points_to(self):
+        tree = {"tree": [{"path": "LICENSE", "type": "blob", "mode": "120000", "sha": "b" * 40}]}
+        with (
+            patch.dict(update_skills.ARCHIVES, {("example/skills", "a" * 40, ("LICENSE",)): {}}),
+            patch.object(update_skills, "read_source", return_value=b"MIT License.\n"),
+            contextlib.redirect_stderr(io.StringIO()),
+            self.assertRaisesRegex(ValueError, "LICENSE is a symlink; set licensePath to the file"),
+        ):
+            update_skills.read_license(
+                "example/skills",
+                "a" * 40,
+                "LICENSE",
+                {("example/skills", "a" * 40): tree},
+                archive_paths=("LICENSE",),
+            )
+
     def test_archives_keep_only_the_skill_folders_and_license_the_catalog_uses(self):
         catalog = {
             "skills": {

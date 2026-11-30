@@ -816,15 +816,15 @@ def read_license(
     archive_paths: tuple[str, ...],
 ) -> bytes:
     entries = tree_cache.get((repository, ref), {}).get("tree", [])
-    blob = next(
-        (
-            entry.get("sha")
-            for entry in entries
-            if entry.get("path") == path and entry.get("type") == "blob"
-        ),
-        None,
+    entry = next(
+        (entry for entry in entries if entry.get("path") == path and entry.get("type") == "blob"),
+        {},
     )
-    return read_blob(repository, ref, path, blob, archive_paths)
+    if entry.get("mode") == "120000":
+        raise ValueError(
+            f"{repository}: license {path} is a symlink; set licensePath to the file it points to"
+        )
+    return read_blob(repository, ref, path, entry.get("sha"), archive_paths)
 
 
 def fetch_skill(
