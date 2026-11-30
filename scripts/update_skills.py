@@ -45,7 +45,8 @@ ARCHIVE_CHUNK_BYTES = 65_536
 ARCHIVE_TIMEOUT_SECONDS = 300
 ARCHIVE_EXIT_SECONDS = 1
 GIT_TIMEOUT_SECONDS = 60
-ARCHIVES: dict[tuple[str, str, tuple[str, ...]], dict[str, bytes] | None] = {}
+ArchivePaths = tuple[tuple[str, tuple[str, ...]], ...]
+ARCHIVES: dict[tuple[str, str, ArchivePaths], dict[str, bytes] | None] = {}
 SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 TREE_ENDPOINT = re.compile(r"repos/[^/]+/[^/]+/git/trees/[0-9a-f]{40}\?recursive=1")
 ZERO_SHA = "0" * 40
@@ -714,14 +715,22 @@ def archive_command(repository: str, ref: str) -> list[str]:
     return ["gh", "api", f"repos/{repository}/tarball/{ref}"]
 
 
-def unpack_archive(stream: ArchiveStream, paths: tuple[str, ...]) -> dict[str, bytes]:
+def archive_wants(path: str, paths: ArchivePaths) -> bool:
+    return any(
+        path.startswith(prefix)
+        and not any(PurePosixPath(path[len(prefix) :]).match(pattern) for pattern in excludes)
+        for prefix, excludes in paths
+    )
+
+
+def unpack_archive(stream: ArchiveStream, paths: ArchivePaths) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     total = 0
     with tarfile.open(fileobj=stream, mode="r|gz") as archive:
         for member in archive:
             archive.members.clear()
             path = member.name.partition("/")[2]
-            if not member.isreg() or not path.startswith(paths) or member.size > MAX_FILE_BYTES:
+            if not member.isreg() or member.size > MAX_FILE_BYTES or not archive_wants(path, paths):
                 continue
             total += member.size
             if total > MAX_ARCHIVE_BYTES:
@@ -732,7 +741,7 @@ def unpack_archive(stream: ArchiveStream, paths: tuple[str, ...]) -> dict[str, b
     return files
 
 
-def download_archive(repository: str, ref: str, paths: tuple[str, ...]) -> dict[str, bytes]:
+def download_archive(repository: str, ref: str, paths: ArchivePaths) -> dict[str, bytes]:
     with tempfile.TemporaryFile() as errors:
         process = subprocess.Popen(
             archive_command(repository, ref), stdout=subprocess.PIPE, stderr=errors, bufsize=0
@@ -763,7 +772,7 @@ def download_archive(repository: str, ref: str, paths: tuple[str, ...]) -> dict[
     return files
 
 
-def archive_files(repository: str, ref: str, paths: tuple[str, ...]) -> dict[str, bytes] | None:
+def archive_files(repository: str, ref: str, paths: ArchivePaths) -> dict[str, bytes] | None:
     key = (repository, ref, paths)
     if key not in ARCHIVES:
         try:
@@ -778,17 +787,17 @@ def archive_files(repository: str, ref: str, paths: tuple[str, ...]) -> dict[str
     return ARCHIVES[key]
 
 
-def catalog_paths(catalog: dict[str, Any], repository: str) -> tuple[str, ...]:
-    prefixes = {
-        source_prefix(skill["upstreamPath"])
+def catalog_paths(catalog: dict[str, Any], repository: str) -> ArchivePaths:
+    paths = {
+        (source_prefix(skill["upstreamPath"]), tuple(skill.get("exclude", [])))
         for skill in catalog["skills"].values()
         if skill.get("source") == repository
     }
-    return (*sorted(prefixes), catalog["sources"][repository]["licensePath"])
+    return (*sorted(paths), (catalog["sources"][repository]["licensePath"], ()))
 
 
 def read_blob(
-    repository: str, ref: str, path: str, blob: str | None, archive_paths: tuple[str, ...]
+    repository: str, ref: str, path: str, blob: str | None, archive_paths: ArchivePaths
 ) -> bytes:
     archive = archive_files(repository, ref, archive_paths) if blob and archive_paths else None
     if archive is not None:
@@ -813,7 +822,7 @@ def read_license(
     path: str,
     tree_cache: dict[tuple[str, str], dict[str, Any]],
     *,
-    archive_paths: tuple[str, ...],
+    archive_paths: ArchivePaths,
 ) -> bytes:
     entries = tree_cache.get((repository, ref), {}).get("tree", [])
     entry = next(
@@ -835,7 +844,7 @@ def fetch_skill(
     tree_cache: dict[tuple[str, str], dict[str, Any]],
     exclude: list[str] | None = None,
     *,
-    archive_paths: tuple[str, ...],
+    archive_paths: ArchivePaths,
 ) -> dict[str, bytes]:
     key = (repository, ref)
     if key not in tree_cache:

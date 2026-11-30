@@ -458,11 +458,11 @@ class CatalogTests(unittest.TestCase):
                 "skills/docs",
                 "docs",
                 {("example/skills", "a" * 40): tree},
-                archive_paths=("skills/docs/",),
+                archive_paths=(("skills/docs/", ()),),
             )
         return files, download.call_count, warnings.getvalue()
 
-    def download(self, command, paths=("skills/docs/",)):
+    def download(self, command, paths=(("skills/docs/", ()),)):
         with patch.object(update_skills, "archive_command", return_value=command):
             return update_skills.download_archive("example/skills", "a" * 40, paths)
 
@@ -605,7 +605,7 @@ class CatalogTests(unittest.TestCase):
     def test_license_notices_come_from_the_same_archive(self):
         notice = b"MIT License.\n"
         tree, _ = self.archive_fixture({"LICENSE": notice}, {})
-        key = ("example/skills", "a" * 40, ("LICENSE",))
+        key = ("example/skills", "a" * 40, (("LICENSE", ()),))
         with (
             patch.dict(update_skills.ARCHIVES, {key: {"LICENSE": notice}}),
             patch.object(update_skills, "read_source", side_effect=AssertionError("fetched alone")),
@@ -616,7 +616,7 @@ class CatalogTests(unittest.TestCase):
                     "a" * 40,
                     "LICENSE",
                     {("example/skills", "a" * 40): tree},
-                    archive_paths=("LICENSE",),
+                    archive_paths=(("LICENSE", ()),),
                 ),
                 notice,
             )
@@ -624,7 +624,9 @@ class CatalogTests(unittest.TestCase):
     def test_a_symlinked_license_asks_for_the_file_it_points_to(self):
         tree = {"tree": [{"path": "LICENSE", "type": "blob", "mode": "120000", "sha": "b" * 40}]}
         with (
-            patch.dict(update_skills.ARCHIVES, {("example/skills", "a" * 40, ("LICENSE",)): {}}),
+            patch.dict(
+                update_skills.ARCHIVES, {("example/skills", "a" * 40, (("LICENSE", ()),)): {}}
+            ),
             patch.object(update_skills, "read_source", return_value=b"MIT License.\n"),
             contextlib.redirect_stderr(io.StringIO()),
             self.assertRaisesRegex(ValueError, "LICENSE is a symlink; set licensePath to the file"),
@@ -634,7 +636,7 @@ class CatalogTests(unittest.TestCase):
                 "a" * 40,
                 "LICENSE",
                 {("example/skills", "a" * 40): tree},
-                archive_paths=("LICENSE",),
+                archive_paths=(("LICENSE", ()),),
             )
 
     def test_archives_keep_only_the_skill_folders_and_license_the_catalog_uses(self):
@@ -650,8 +652,10 @@ class CatalogTests(unittest.TestCase):
             },
         }
         paths = update_skills.catalog_paths(catalog, "example/skills")
-        self.assertEqual(paths, ("skills/docs/", "skills/tools/", "LICENSE"))
-        self.assertEqual(update_skills.catalog_paths(catalog, "example/root"), ("", "COPYING"))
+        self.assertEqual(paths, (("skills/docs/", ()), ("skills/tools/", ()), ("LICENSE", ())))
+        self.assertEqual(
+            update_skills.catalog_paths(catalog, "example/root"), (("", ()), ("COPYING", ()))
+        )
         archive = {
             "skills/docs/SKILL.md": b"Docs.\n",
             "skills/other/SKILL.md": b"Other.\n",
@@ -661,6 +665,35 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(
             self.download(self.served(self.archive_bytes(archive)), paths),
             {"skills/docs/SKILL.md": b"Docs.\n", "LICENSE": b"MIT License.\n"},
+        )
+
+    def test_archives_skip_files_the_catalog_excludes(self):
+        catalog = {
+            "skills": {
+                "humanizer": {
+                    "source": "example/root",
+                    "upstreamPath": ".",
+                    "exclude": ["LICENSE", "README.md", "gallery/*"],
+                }
+            },
+            "sources": {"example/root": {"licensePath": "LICENSE"}},
+        }
+        paths = update_skills.catalog_paths(catalog, "example/root")
+        self.assertEqual(paths, (("", ("LICENSE", "README.md", "gallery/*")), ("LICENSE", ())))
+        archive = {
+            "SKILL.md": b"Skill.\n",
+            "LICENSE": b"MIT License.\n",
+            "README.md": b"Readme.\n",
+            "gallery/demo.txt": b"Demo.\n",
+            "notes/guide.md": b"Guide.\n",
+        }
+        self.assertEqual(
+            self.download(self.served(self.archive_bytes(archive)), paths),
+            {
+                "SKILL.md": b"Skill.\n",
+                "LICENSE": b"MIT License.\n",
+                "notes/guide.md": b"Guide.\n",
+            },
         )
 
     def test_a_cut_off_gzip_header_reports_the_gh_error(self):
