@@ -33,9 +33,11 @@ INTERVAL_SECONDS = 6 * 60 * 60
 GIT_TIMEOUT_SECONDS = 120
 NOTIFIED = 3
 BLOCKED_NOTICE = timedelta(hours=24)
-CONTENT_PATHS = ("skills/", "licenses/", "catalog.json", ".claude-plugin/marketplace.json")
+CONTENT_DIRECTORIES = ("skills/", "licenses/")
+CONTENT_FILES = frozenset({"catalog.json", ".claude-plugin/marketplace.json"})
 GITHUB_REMOTE = re.compile(
-    r"github\.com[:/](?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+    r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)"
+    r"(?P<slug>[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
 )
 GITHUB_TIMEOUT_SECONDS = 20
 BACKUP_NAME = re.compile(r"\d{8}T\d{6}Z(?:-[0-9a-f]{8})?|cc-switch-[0-9a-f]{32}")
@@ -102,6 +104,16 @@ def git(repository: Path, *arguments: str) -> str:
     return result.stdout.strip()
 
 
+def is_content(path: str) -> bool:
+    """Skill content is whole files under the content directories or the exact catalog files."""
+    return path in CONTENT_FILES or path.startswith(CONTENT_DIRECTORIES)
+
+
+def rewritten_remote(repository: Path, remote: str) -> bool:
+    """True when git config (insteadOf) would fetch origin from somewhere other than `remote`."""
+    return git(repository, "ls-remote", "--get-url", "origin") != remote
+
+
 def github_json(path: str) -> Any:
     request = urllib.request.Request(
         f"https://api.github.com/{path}",
@@ -142,12 +154,14 @@ def untrusted_code(repository: Path, trusted: set[str]) -> str | None:
         remote = git(repository, "config", "--get", "remote.origin.url")
     except GitError:
         remote = ""
-    if not (match := GITHUB_REMOTE.search(remote)):
+    if not (match := GITHUB_REMOTE.match(remote)):
         return "origin is not a GitHub repository"
+    if rewritten_remote(repository, remote):
+        return "git config rewrites origin to another URL"
     commits = git(repository, "rev-list", "--first-parent", "--reverse", "HEAD..origin/main")
     for sha in commits.splitlines():
         changed = git(repository, "diff", "--name-only", f"{sha}^1", sha).splitlines()
-        if all(path.startswith(CONTENT_PATHS) for path in changed):
+        if all(is_content(path) for path in changed):
             continue
         try:
             merged = pull_request_merger(match["slug"], sha)
@@ -179,7 +193,7 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
         log(f"Could not fetch origin/main, so syncing the current checkout: {error}")
         return True, "origin/main could not be fetched"
     incoming = git(repository, "diff", "--name-only", "HEAD...origin/main").splitlines()
-    if code := [path for path in incoming if not path.startswith(CONTENT_PATHS)]:
+    if code := [path for path in incoming if not is_content(path)]:
         trusted = trusted_mergers(home)
         problem = untrusted_code(repository, trusted) if trusted else "no trustedMergers"
         if problem is not None:
