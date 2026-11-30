@@ -187,7 +187,7 @@ def plan(repository: Path, home: Path, config: dict[str, Any]) -> list[dict[str,
         raise ValueError(
             f"Catalog IDs collide with an external registry: {sorted(external & catalog['skills'].keys())}"
         )
-    retired = set(catalog.get("retired", {})) | set(config.get("retired", []))
+    retired = (set(catalog.get("retired", {})) - external) | set(config.get("retired", []))
     if retired & (catalog["skills"].keys() | external):
         raise ValueError("A retired skill is still present in an approved source")
     for name in retired | external:

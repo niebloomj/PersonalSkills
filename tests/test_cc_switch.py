@@ -145,6 +145,21 @@ class CcSwitchTests(unittest.TestCase):
         self.assertNotIn("obsolete-row", rows)
         self.assertEqual(rows["original-review"]["directory"], "sentry-code-review")
 
+    def test_a_name_another_registry_owns_here_is_neither_migrated_nor_retired(self):
+        self.catalog["skills"]["sentry-code-review"]["previousNames"].append("company-owned")
+        self.catalog["retired"]["company-owned"] = "Renamed"
+        (self.repo / "catalog.json").write_text(json.dumps(self.catalog))
+        lock = self.home / "registry.json"
+        lock.write_text(json.dumps({"skills": {"company-owned": {}}}))
+        config = self.home / ".local/state/personal-skills/config.json"
+        config.parent.mkdir(parents=True)
+        config.write_text(json.dumps({"externalLocks": [str(lock)]}))
+        company = self.rows()["company"]
+        self.module().migrate(self.repo, self.home, apply=True)
+        rows = self.rows()
+        self.assertEqual(rows["company"], company)
+        self.assertEqual(rows["original-review"]["directory"], "sentry-code-review")
+
     def test_audit_reports_cc_switch_drift_until_migrated(self):
         sync_skills = importlib.import_module("sync_skills")
         config = self.home / ".local/state/personal-skills/config.json"

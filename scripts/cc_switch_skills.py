@@ -18,7 +18,7 @@ from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 from typing import Any
 
-from sync_skills import STATE, read_json, within_home
+from sync_skills import STATE, external_ids, read_json, within_home
 from update_skills import skill_description, validate_previous_names
 
 
@@ -149,7 +149,8 @@ def migrate(repository: Path, home: Path, *, apply: bool = False) -> dict[str, A
         owner, name = source.split("/")
         superseded.add((owner, name))
     config = read_json(home / STATE / "config.json", {})
-    retired = set(catalog.get("retired", {})) | set(config.get("retired", []))
+    external = external_ids(config)
+    retired = (set(catalog.get("retired", {})) - external) | set(config.get("retired", []))
     original_settings = settings_path.read_bytes() if settings_path.exists() else None
     settings = json.loads(original_settings) if original_settings is not None else {}
     new_settings = {**settings, "skillStorageLocation": "unified", "skillSyncMethod": "symlink"}
@@ -198,7 +199,10 @@ def migrate(repository: Path, home: Path, *, apply: bool = False) -> dict[str, A
                 )
             candidates = [
                 by_directory[candidate]
-                for candidate in [name, *aliases[name]]
+                for candidate in [
+                    name,
+                    *(alias for alias in aliases[name] if alias not in external),
+                ]
                 if candidate in by_directory
             ]
             if len(candidates) > 1:
