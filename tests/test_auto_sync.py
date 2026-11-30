@@ -134,6 +134,72 @@ class CheckoutTests(Isolated):
         self.assertIn(reason, output)
         self.assertEqual(blocked, [reason])
 
+    def trust(self, *mergers):
+        config = self.home / sync_skills.STATE / "config.json"
+        config.parent.mkdir(parents=True, exist_ok=True)
+        config.write_text(json.dumps({"trustedMergers": list(mergers)}))
+        self.git(self.checkout, "remote", "set-url", "origin", "https://github.com/owner/catalog.git")
+        self.git(self.checkout, "remote", "set-url", "--push", "origin", "unused")
+        self.git(
+            self.checkout, "config", "url." + str(self.root / "origin.git") + ".insteadOf",
+            "https://github.com/owner/catalog.git",
+        )
+
+    def test_code_merged_by_a_trusted_person_fast_forwards(self):
+        self.trust("owner")
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        merge = self.head(self.upstream)
+        lookups = []
+        self.patch(
+            auto_sync,
+            "pull_request_merger",
+            lambda slug, sha: lookups.append((slug, sha)) or ("owner", 41),
+        )
+        code, output = self.run_job()
+        self.assertEqual((code, self.synced), (0, [self.checkout]))
+        self.assertEqual(self.head(self.checkout), merge)
+        self.assertEqual(lookups, [("owner/catalog", merge)])
+        self.assertIn("merged by owner in #41", output)
+
+    def test_code_merged_by_someone_else_still_waits(self):
+        self.trust("owner")
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("stranger", 7))
+        code, output = self.run_job()
+        self.assertEqual((code, self.synced, self.head(self.checkout)), (0, [], before))
+        self.assertIn("review it and pull by hand", output)
+        self.assertIn("merged by stranger", output)
+
+    def test_code_without_a_pull_request_still_waits(self):
+        self.trust("owner")
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: None)
+        code, output = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, before))
+        self.assertIn("not a merged pull request", output)
+
+    def test_an_unreachable_github_still_waits(self):
+        self.trust("owner")
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+
+        def unreachable(slug, sha):
+            raise OSError("network is down")
+
+        self.patch(auto_sync, "pull_request_merger", unreachable)
+        code, output = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, before))
+        self.assertIn("could not confirm who merged", output)
+
+    def test_without_trusted_mergers_github_is_never_asked(self):
+        before = self.head(self.checkout)
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: self.fail("asked GitHub"))
+        code, _ = self.run_job()
+        self.assertEqual((code, self.head(self.checkout)), (0, before))
+
     def test_untracked_files_do_not_block_updates(self):
         (self.checkout / "scratch.txt").write_text("scratch")
         self.commit(self.upstream, "second")
