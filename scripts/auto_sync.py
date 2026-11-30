@@ -206,6 +206,13 @@ def update_checkout(repository: Path, home: Path) -> tuple[bool, str | None]:
     incoming = git(
         repository, "diff", "--name-only", "--no-renames", f"HEAD...{target}"
     ).splitlines()
+    if incoming:
+        try:
+            git(repository, "merge-base", "--is-ancestor", "HEAD", target)
+        except GitError as error:
+            raise GitError(
+                "main cannot fast-forward to origin/main: the histories diverged"
+            ) from error
     if code := [path for path in incoming if not is_content(path)]:
         trusted = trusted_mergers(home)
         problem = untrusted_code(repository, trusted, target) if trusted else "no trustedMergers"

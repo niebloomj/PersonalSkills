@@ -336,6 +336,18 @@ class CheckoutTests(Isolated):
         self.assertEqual(len(self.notices), 1)
         self.assertIn("cannot fast-forward", output)
 
+    def test_diverged_main_with_trusted_code_notifies_right_away(self):
+        self.trust("owner")
+        self.commit(self.upstream, "print('hi')", filename="scripts/auto_sync.py")
+        self.commit(self.checkout, "local", push=False, filename="local.txt")
+        before = self.head(self.checkout)
+        self.patch(auto_sync, "pull_request_merger", lambda slug, sha: ("owner", 41))
+        code, output = self.run_job()
+        self.assertEqual(self.head(self.checkout), before)
+        self.assertEqual((code, self.synced), (auto_sync.NOTIFIED, []))
+        self.assertEqual(len(self.notices), 1)
+        self.assertIn("cannot fast-forward", output)
+
     def test_a_failure_the_sync_did_not_report_is_reported(self):
         self.child_code = 1
         code, output = self.run_job()
