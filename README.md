@@ -204,6 +204,11 @@ contain private configuration and must never be committed or shared.
   exception is a name that an external lock owns on that machine: the registry's
   skill, its links, and its CC-Switch row are left alone. That is how
   `skill-creator` is retired without touching the company skill.
+- A renamed skill lists its old names in `previousNames`, so CC-Switch moves the
+  old row instead of adding a second one. If an external lock later stops owning
+  one of those names while CC-Switch still has its row, sync stops with
+  `Multiple installed names could map to <skill>`. Remove that stale skill in
+  CC-Switch, then sync again.
 
 Vendored invocation-only skills carry both standard `disable-model-invocation` metadata
 and Codex's `policy.allow_implicit_invocation: false`. Workflows such as
