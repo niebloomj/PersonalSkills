@@ -424,13 +424,13 @@
       "license": "Apache-2.0",
       "licenseFile": "licenses/aws-agent-toolkit-for-aws-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "c542bfe01ba1d46348b3700b42d946c94804951b"
+      "ref": "2d3b9a0205a98894a2a3fe52a960bec82002b474"
     },
     "ayghri/i-have-adhd": {
       "license": "MIT",
       "licenseFile": "licenses/ayghri-i-have-adhd-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "1ecea1993b7fce257ffbd686c070948b5e07eda6"
+      "ref": "a4335cffce3664fbbd2731f6f7f376972641a3d8"
     },
     "blader/humanizer": {
       "license": "MIT",
@@ -442,7 +442,7 @@
       "license": "MIT",
       "licenseFile": "licenses/coreyhaines31-marketingskills-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "5b2b400eec1e7e1cec76245a715d0b0d4fd2a9c1"
+      "ref": "b985a4d730746020a35e0cc5b40b41ce09b296d4"
     },
     "emilkowalski/skills": {
       "license": "MIT",
@@ -466,13 +466,13 @@
       "license": "FSL-1.1-Apache-2.0",
       "licenseFile": "licenses/getsentry-toolkit-cli-LICENSE.md",
       "licensePath": "packages/cli/LICENSE.md",
-      "ref": "8a4702e180b667b68ea7c51708adba2c7d483ece"
+      "ref": "1c70463b94fa0f6886aeb54ae44844bb7debcfa7"
     },
     "mattpocock/skills": {
       "license": "MIT",
       "licenseFile": "licenses/mattpocock-skills-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "5863806dd4e15c63174bee4e7515a4256792ecfa"
+      "ref": "b2fb44151ea2afdfc7a15b5928eff495285e2dc4"
     },
     "microsoft/playwright-cli": {
       "license": "Apache-2.0",
