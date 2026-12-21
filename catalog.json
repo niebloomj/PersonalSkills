@@ -448,13 +448,13 @@
       "license": "MIT",
       "licenseFile": "licenses/emilkowalski-skills-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "64eb3deb9a5fbfa041faf783e0bc3fd635872e9c"
+      "ref": "8660acef2380863cd8a6f40febd208e4f396d0d2"
     },
     "fastapi/fastapi": {
       "license": "MIT",
       "licenseFile": "licenses/fastapi-fastapi-LICENSE",
       "licensePath": "LICENSE",
-      "ref": "05e6df7e906c3decba377c37548019973f40bf15"
+      "ref": "37949d8ed5ff3be17e3ef776e8dd41f991707001"
     },
     "getsentry/skills": {
       "license": "Apache-2.0",
