@@ -14,7 +14,7 @@ Skills speak in actions ("dispatch a subagent", "create a todo", "read a file").
 | Find files by name | `terminal` with `find` |
 | Fetch a URL / read a webpage | `web_extract(urls=[...])` |
 | Search the web | `web_search(query=...)` |
-| Dispatch a subagent | `delegate_task(goal=..., context=..., toolsets=[...], role="leaf")` |
+| Dispatch a subagent | `delegate_task(goal=..., context=..., role="leaf")` |
 | Task tracking | `todo` tool |
 | Invoke a skill | `skill_view("skill-name")` |
 
@@ -46,7 +46,7 @@ This fallback is the same mechanism used by other harnesses without native skill
 Use `delegate_task` to spawn isolated subagents for parallel or sequential workstreams:
 
 ```
-delegate_task(goal="...", context="...", toolsets=[...], role="leaf")
+delegate_task(goal="...", context="...", role="leaf")
 ```
 
 If `delegate_task` is unavailable, do the work inline rather than inventing tool calls.
